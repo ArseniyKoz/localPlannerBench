@@ -108,7 +108,7 @@ def expand_suite(path, scratch):
     template = yaml.safe_load(
         suite["cases"]["crossing"]["experiment"].read_text(encoding="utf-8")
     )
-    for family in design["families"]:
+    for family in design.get("families", ()):
         if family not in ("background", "crossing", "oncoming", "oscillating"):
             raise ValueError(f"unknown encounter family {family}")
         for count in design["obstacle_counts"]:
@@ -132,6 +132,17 @@ def expand_suite(path, scratch):
                         seed=seed,
                         obstacle_acceleration_bounds_mps2=bounds,
                     )
+    for name, cfg in design.get("extra_cases", {}).items():
+        if name in suite["cases"] or cfg["split"] not in ("dev", "test"):
+            raise ValueError(f"duplicate case or invalid split for {name}")
+        suite["cases"][name] = dict(
+            experiment=root / cfg["experiment"],
+            split=cfg["split"],
+            family=cfg.get("family", name),
+            seed=cfg.get("seed"),
+            origin="custom",
+            obstacle_acceleration_bounds_mps2=cfg["obstacle_acceleration_bounds_mps2"],
+        )
     return suite
 
 
@@ -140,9 +151,9 @@ def reference_states(exp):
     q, v = exp.initState()
     dt = exp.dt()
     states = np.empty((exp.T(), 4), dtype=np.float64)
-    goal = np.asarray(exp.evaluatePrimeGoal(0.0))
     for i in range(exp.T()):
         states[i] = (*q, *v)
+        goal = np.asarray(exp.evaluatePrimeGoal(i * dt))
         desired_v = np.clip(goal - q, -1.25, 1.25)
         a = np.clip((desired_v - v) / dt, -1.25, 1.25)
         q, v = q + dt * v + 0.5 * dt**2 * a, v + dt * a

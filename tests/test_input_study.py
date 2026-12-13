@@ -7,8 +7,12 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+import yaml
 
 from plannerbenchmark.exec.input_ab import call, main
+from plannerbenchmark.exec.acados_inputs import AcadosBuilds
+from plannerbenchmark.exec.input_report import write_comparison
+from plannerbenchmark.exec.verify_inputs import verify
 from plannerbenchmark.fixed_normal.planner import FixedNormalPlanner
 from plannerbenchmark.generic.experiment import Experiment
 from plannerbenchmark.input_ab import MPCInput, Observation, Scene, prepared_input
@@ -53,6 +57,25 @@ def test_complete_catalogue_and_deterministic_reference(tmp_path):
         atol=1e-12,
     )
     assert len(exp.obstacles()) == 20 and tape.shape == (100, 4)
+    extra = tmp_path / "custom-suite.yaml"
+    extra.write_text(
+        yaml.safe_dump(
+            dict(
+                native_suite=str(STUDY.with_name("suite.yaml")),
+                extra_cases={
+                    "custom-crossing": dict(
+                        split="dev",
+                        experiment=str(cases["crossing"]["experiment"]),
+                        obstacle_acceleration_bounds_mps2={"obst0": 0.0},
+                    )
+                },
+            )
+        ),
+        encoding="utf-8",
+    )
+    assert (
+        expand_suite(extra, tmp_path)["cases"]["custom-crossing"]["origin"] == "custom"
+    )
 
 
 def test_id_order_empty_subset_and_rejected_ambiguous_matrices():
@@ -118,6 +141,97 @@ def test_omitted_colliding_disk_still_scored_on_full_world():
         assert r["world_obstacles"] == 2 and r["mpc_obstacles"] == len(ids)
 
 
+def test_default_launch_selects_both_input_methods_on_the_same_states(tmp_path):
+    out = tmp_path / "defaults"
+    assert (
+        main(
+            [
+                "--case",
+                "background-n04-s00",
+                "--baseline",
+                "nodes",
+                "--mode",
+                "replay",
+                "--steps",
+                "2",
+                "--out",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    meta = json.loads((out / "manifest.json").read_bytes())
+    assert set(meta["candidates"]) == {
+        "inputs/nearest_three.py:prepare",
+        "inputs/closest_approach_three.py:prepare",
+    }
+    calls = read(out / "calls.csv")
+    assert len(calls) == 8
+    for frame in ("0", "1"):
+        assert len({r["raw_sha256"] for r in calls if r["frame"] == frame}) == 1
+    assert {r["mpc_obstacles"] for r in calls if r["arm"] == "B"} == {"3"}
+
+
+def test_dense_replay_restores_the_entire_optimizer_iterate(tmp_path):
+    suite = expand_suite(STUDY, tmp_path)
+    spec = suite["cases"]["background-n20-s02"]
+    exp = Experiment(spec["experiment"])
+    settings = yaml.safe_load(suite["planner"].read_text())
+    builds = AcadosBuilds(tmp_path, settings)
+    planner, _ = builds.for_size(exp, 20)
+    scene = Scene(exp, planner.config, spec["obstacle_acceleration_bounds_mps2"], 15)
+    state = reference_states(exp)[10]
+    obs = scene.observation(10, state[:2], state[2:])
+    results = []
+    for magnitude in (0.25, 0.75, 1.25):
+        native = planner._acados_ocp_solver
+        lam = native.get_flat("lam")
+        native.set_flat("lam", np.full_like(lam, magnitude))
+        planner.reset_for_comparison()
+        for field in ("x", "u", "z", "sl", "su", "pi", "lam"):
+            assert not np.any(native.get_flat(field))
+        action = planner.computeAction(
+            obs.position, obs.velocity, stage_parameters=obs.parameters
+        )
+        assert planner.last_status == 0
+        results.append(np.asarray(action).copy())
+    np.testing.assert_array_equal(results[0], results[1])
+    np.testing.assert_array_equal(results[0], results[2])
+
+
+def test_report_weights_worlds_equally_with_unequal_repeat_counts(tmp_path):
+    rows = []
+    for name, repeats in (("x", 3), ("y", 1)):
+        for rep in range(repeats):
+            for arm in ("A", "B"):
+                rows.append(
+                    dict(
+                        split="test",
+                        candidate="method",
+                        baseline="acados",
+                        mode="closed_loop",
+                        family="crossing",
+                        world_obstacles=4,
+                        case=name,
+                        repeat=rep,
+                        arm=arm,
+                        episode_success=(arm == "B") if name == "x" else (arm == "A"),
+                        collided_steps=0,
+                        first_goal_s=None,
+                        min_executed_clearance_lower_m=None,
+                        final_goal_error_m=0,
+                        trajectory_nominal_cost=None,
+                    )
+                )
+    path = tmp_path / "comparison.csv"
+    write_comparison(path, rows, 42)
+    stats = {r["metric"]: r for r in read(path) if r["family"] == "all"}
+    diff = stats["safe_goal_delta_B_minus_A"]
+    assert diff["scenarios"] == "2" and float(diff["mean_across_scenarios"]) == 0
+    assert (float(diff["ci95_low"]), float(diff["ci95_high"])) == (-1, 1)
+    assert stats["actual_cost_delta_complete"]["scenarios_with_metric"] == "0"
+
+
 def test_real_acados_variable_size_multi_candidate_and_cluster_counts(tmp_path):
     plugin = tmp_path / "variable.py"
     plugin.write_text(
@@ -173,3 +287,12 @@ def test_real_acados_variable_size_multi_candidate_and_cluster_counts(tmp_path):
     comparison = read(out / "comparison.csv")
     assert {r["candidate"] for r in comparison} == {method, other}
     assert all(r["scenarios"] == "1" and r["ci95_low"] == "" for r in comparison)
+    assert verify(out, STUDY)["calls"] == 24
+    with pytest.raises(ValueError, match="partial scenario coverage"):
+        verify(out, STUDY, require_full=True)
+    raw_log = out / "calls.csv"
+    raw_log.write_bytes(
+        raw_log.read_bytes().replace(calls[0]["raw_sha256"].encode(), b"0" * 64, 1)
+    )
+    with pytest.raises(ValueError, match="different raw observation"):
+        verify(out, STUDY)

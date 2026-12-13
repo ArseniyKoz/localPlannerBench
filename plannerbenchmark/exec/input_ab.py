@@ -190,6 +190,7 @@ def closed_loop(exp, planner, scene, objective, preparer, arm, rep):
     env = exp.env(render=False)
     rows = []
     outcome = "complete"
+    executed_steps = 0
     goal_tolerance = float(exp.primeGoal().epsilon())
     planner.reset_for_comparison()
     try:
@@ -206,6 +207,7 @@ def closed_loop(exp, planner, scene, objective, preparer, arm, rep):
                 break
             action = np.array([row["ax"], row["ay"]])
             state, _, done, _ = env.step(action)
+            executed_steps += 1
             row.update(
                 next_x=state["x"][0],
                 next_y=state["x"][1],
@@ -225,7 +227,9 @@ def closed_loop(exp, planner, scene, objective, preparer, arm, rep):
             if done and k + 1 < scene.steps:
                 outcome = "environment_terminated"
                 break
-        goal_error = float(np.linalg.norm(state["x"] - scene.params[scene.steps, 2:4]))
+        goal_error = float(
+            np.linalg.norm(state["x"] - scene.params[executed_steps, 2:4])
+        )
         if outcome == "complete":
             if any(r["step_clearance_upper_m"] < 0 for r in rows):
                 outcome = "collision"
@@ -402,6 +406,29 @@ def compare_to_full_soc(reference, rows):
     return result
 
 
+def check_replay_output(row, seen):
+    """Identical numerical inputs in a reset, deterministic solver must agree."""
+    if "input_sha256" not in row:
+        return
+    key = (row["baseline"], row["frame"], row["raw_sha256"], row["input_sha256"])
+    status = (row["outcome"], row.get("acados_status"), row.get("baseline_outcome"))
+    values = (
+        tuple(
+            row[k] for k in ("ax", "ay", "raw_nominal_cost", "plan_clearance_lower_m")
+        )
+        if row["outcome"] == "solved"
+        else ()
+    )
+    prev_status, prev_values = seen.setdefault(key, (status, values))
+    if status != prev_status or (
+        values != prev_values
+        and not np.allclose(values, prev_values, rtol=1e-9, atol=1e-9)
+    ):
+        raise ValueError(
+            f"{row['baseline']} frame {row['frame']}: identical prepared input produced different solver outputs"
+        )
+
+
 def run_case(
     name,
     config,
@@ -415,7 +442,10 @@ def run_case(
     states,
     modes,
     candidate_name=None,
+    seen_inputs=None,
 ):
+    if seen_inputs is None:
+        seen_inputs = {}
     case_seed = int.from_bytes(
         hashlib.sha256(f"{seed}/{name}".encode()).digest()[:8], "big"
     )
@@ -487,6 +517,7 @@ def run_case(
                     )
                     replay[baseline][arm].append(row)
                     writer.writerow(dict(row, case=name, candidate=candidate_name))
+                    check_replay_output(row, seen_inputs)
         for baseline, arms in replay.items():
             safe_pairs = [
                 (a, b)
@@ -531,6 +562,12 @@ def cpu_affinity():
 
         mask, system = ctypes.c_size_t(), ctypes.c_size_t()
         win = ctypes.windll.kernel32
+        win.GetCurrentProcess.restype = ctypes.c_void_p
+        win.GetProcessAffinityMask.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_size_t),
+            ctypes.POINTER(ctypes.c_size_t),
+        ]
         if win.GetProcessAffinityMask(
             win.GetCurrentProcess(), ctypes.byref(mask), ctypes.byref(system)
         ):
@@ -545,9 +582,6 @@ def run(args):
 
 def run_study(args, build):
     started = perf_counter_ns()
-    from plannerbenchmark.generic.experiment import Experiment
-    from plannerbenchmark.exec.acados_inputs import AcadosBuilds, AcadosInputs
-    from plannerbenchmark.planner.acadosMpcPlanner import AcadosMpcConfig
 
     requested = args.baseline or (["all"] if args.raw_only else ["acados"])
     selected = [
@@ -560,7 +594,7 @@ def run_study(args, build):
     fixed_normal = any(name != "acados" for name in selected)
     if args.raw_only and fixed_normal and "full-soc" not in selected:
         selected.insert(0, "full-soc")
-    if fixed_normal:
+    if fixed_normal and not (args.list_cases or args.export_scenes):
         try:
             from plannerbenchmark.fixed_normal.planner import (
                 FixedNormalPlanner,
@@ -596,7 +630,11 @@ def run_study(args, build):
     candidate_specs = (
         [None]
         if args.raw_only
-        else args.candidate or ["inputs/nearest_three.py:prepare"]
+        else args.candidate
+        or [
+            "inputs/nearest_three.py:prepare",
+            "inputs/closest_approach_three.py:prepare",
+        ]
     )
     if len(set(candidate_specs)) != len(candidate_specs):
         raise ValueError("candidate names must be distinct")
@@ -640,6 +678,10 @@ def run_study(args, build):
                 f"{name},{info['split']},{info['family']},{len(spec['obstacles'])},{spec['T']},{spec['dt']}"
             )
         return 0
+    from plannerbenchmark.generic.experiment import Experiment
+    from plannerbenchmark.exec.acados_inputs import AcadosBuilds, AcadosInputs
+    from plannerbenchmark.planner.acadosMpcPlanner import AcadosMpcConfig
+
     candidates = {
         spec: load_preparer(spec) if spec else None for spec in candidate_specs
     }
@@ -648,7 +690,7 @@ def run_study(args, build):
     states = {
         name: (
             reference_states(exp)
-            if suite["cases"][name]["origin"] == "generated"
+            if suite["cases"][name]["origin"] != "native"
             else load_states(replay_dir, name, paths[name], exp)
         )
         for name, exp in experiments.items()
@@ -725,12 +767,12 @@ def run_study(args, build):
                 scene_sha256=file_hash(paths[n]),
                 replay_sha256=(
                     digest(states[n])
-                    if suite["cases"][n]["origin"] == "generated"
+                    if suite["cases"][n]["origin"] != "native"
                     else file_hash(replay_dir / (n + ".csv.gz"))
                 ),
                 replay_source=(
                     "bounded_goal_driver_v1"
-                    if suite["cases"][n]["origin"] == "generated"
+                    if suite["cases"][n]["origin"] != "native"
                     else "native_frozen_acados"
                 ),
                 **{
@@ -787,6 +829,7 @@ def run_study(args, build):
                 }
                 order = list(candidates)
                 random.Random(f"{args.seed}/{name}/inputs").shuffle(order)
+                seen_inputs = {}
                 for spec in order:
                     case_rows = run_case(
                         name,
@@ -801,6 +844,7 @@ def run_study(args, build):
                         states[name],
                         modes,
                         spec,
+                        seen_inputs,
                     )
                     for row in case_rows:
                         row.update(

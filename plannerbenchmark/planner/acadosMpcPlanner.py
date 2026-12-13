@@ -1,15 +1,8 @@
-import numpy as np
-from acados_template import AcadosOcp, AcadosOcpSolver, acados_ocp_solver 
-from typing import List
-import matplotlib.pyplot as plt 
-import matplotlib.patches as mpatches 
-from matplotlib import markers
 import logging
-
-from forwardkinematics.fksCommon.fk_creator import FkCreator
 from dataclasses import dataclass, field
+from typing import List
+
 import numpy as np
-import casadi as cd 
 
 from plannerbenchmark.generic.planner import Planner, PlannerConfig
 
@@ -44,6 +37,7 @@ class AcadosMpcPlanner(Planner):
         self._mpc_feasible = False
         self.last_status = None
         self._build_directory = build_directory
+        self._comparison_iterate = None
 
         self._init_problem()
 
@@ -62,7 +56,16 @@ class AcadosMpcPlanner(Planner):
 
     def reset_for_comparison(self):
         """Restore identical optimizer memory for independent A/B trials."""
-        self._acados_ocp_solver.reset()
+        solver = self._acados_ocp_solver
+        if self._comparison_iterate is None:
+            iterate = solver.store_iterate_to_flat_obj()
+            for field in ("x", "u", "z", "sl", "su", "pi", "lam"):
+                getattr(iterate, field).fill(0.0)
+            self._comparison_iterate = iterate
+        solver.reset()
+        # Restore the entire, correctly sized primal/dual iterate for this
+        # specific model. Dense worlds have many more inequality multipliers.
+        solver.load_iterate_from_flat_obj(self._comparison_iterate)
         self._mpc_feasible = False
         self.last_status = None
 

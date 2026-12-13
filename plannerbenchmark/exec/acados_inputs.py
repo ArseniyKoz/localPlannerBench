@@ -30,6 +30,8 @@ class AcadosBuilds:
             return self.solvers[key], 0.0
         start = perf_counter_ns()
         reduced = copy(exp)
+        # Native model construction reads only the length here. The numerical
+        # centres and radii at every stage come from the participant's matrix.
         reduced._obstacles = exp.obstacles()[:count]
         build = self.directory / f"model_{len(self.solvers)}"
         build.mkdir()
