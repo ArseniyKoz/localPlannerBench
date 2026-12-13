@@ -1,0 +1,23 @@
+{
+  "source_revision": "088bcdb253765d2ce0769c301b6313423794b7b8",
+  "planner_sha256": "949d1dba86f1c9e401bae167492a9fac8a94748c62265a4a15d452dc1dda9cb2",
+  "acados_revision": "0285deb9dc6918680c53fb7f18c8fa64591dcb18",
+  "python": "3.9.25",
+  "origin": "Simulated with the authors' scene and the open AcadosMpc, including its native fallback.",
+  "cases": {
+    "crossing": {
+      "scene_sha256": "1d01307958d109250d4ca9e19d0f619b29688a97c834f2b7f01f9d2141cd54c8",
+      "trace_sha256": "eecac46bed51b5c5a7e187f57571a1d4887b1a74352f693aeb739c4a12ab5ad7",
+      "steps": 3000,
+      "dt": 0.01,
+      "reference_fallback_steps": 0
+    },
+    "oscillating": {
+      "scene_sha256": "465007654c96a5bbaaa22ec1513f7f4c8c1401bd3867a9ac9da219c918dbaefb",
+      "trace_sha256": "80ca9a9e7ce4881955c3961dcddc5533088b289d781c3d714ef7db5389a92add",
+      "steps": 2000,
+      "dt": 0.01,
+      "reference_fallback_steps": 1
+    }
+  }
+}

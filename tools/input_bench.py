@@ -164,15 +164,17 @@ def runtime_env():
 def main(args):
     if args == ["setup"]:
         setup()
-    elif args and args[0] in ("run", "test"):
+    elif args and args[0] in ("run", "test", "freeze"):
         if not PYTHON.is_file():
             raise ValueError("run 'python tools/input_bench.py setup' first")
-        if args[0] == "run":
+        if args[0] in ("run", "freeze"):
             command(
                 PYTHON,
                 "-B",
                 "-m",
-                "plannerbenchmark.exec.input_ab",
+                "plannerbenchmark.exec.input_ab"
+                if args[0] == "run"
+                else "plannerbenchmark.exec.freeze_inputs",
                 *args[1:],
                 env=runtime_env(),
             )
@@ -189,7 +191,7 @@ def main(args):
             )
     else:
         raise ValueError(
-            "usage: python tools/input_bench.py setup | test | run [benchmark options]"
+            "usage: python tools/input_bench.py setup | test | run [options] | freeze --out NEW_DIR"
         )
 
 

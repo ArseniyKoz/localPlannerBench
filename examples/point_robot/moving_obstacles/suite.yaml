@@ -1,6 +1,7 @@
 # Mechanical data are the authors' original files. Bounds certify interpolation
 # of the true centres during a simulator interval, independently of planner input.
 planner: ../setup/acados_mpc.yaml
+replay_directory: replay
 source_revision: 088bcdb253765d2ce0769c301b6313423794b7b8
 cases:
   crossing:

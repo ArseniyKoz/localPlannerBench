@@ -23,6 +23,7 @@ from plannerbenchmark.input_ab import (
     load_preparer,
     prepare,
 )
+from plannerbenchmark.exec.freeze_inputs import load_states
 
 
 FIELDS = (
@@ -134,7 +135,7 @@ def call(planner, scene, objective, k, obs, preparer, arm, mode, rep):
 
 def closed_loop(exp, planner, scene, objective, preparer, arm, rep):
     env = exp.env(render=False)
-    rows, trace = [], []
+    rows = []
     outcome = "complete"
     goal_tolerance = float(exp.primeGoal().epsilon())
     planner.reset_for_comparison()
@@ -143,8 +144,6 @@ def closed_loop(exp, planner, scene, objective, preparer, arm, rep):
         exp.addScene(env)
         for k in range(scene.steps):
             obs = scene.observation(k, state["x"], state["xdot"])
-            if arm == "A":
-                trace.append(obs)
             row = call(
                 planner, scene, objective, k, obs, preparer, arm, "closed_loop", rep
             )
@@ -180,7 +179,7 @@ def closed_loop(exp, planner, scene, objective, preparer, arm, rep):
                 outcome = "goal_missed"
     finally:
         env.close()
-    return rows, trace, outcome, goal_error
+    return rows, outcome, goal_error
 
 
 def safe_plan(row):
@@ -255,7 +254,9 @@ def summary(rows, case, mode, arm, rep, steps, paired=(), outcome="", goal_error
     )
 
 
-def run_case(name, config, exp, planner, candidate, steps, repeats, seed, writer):
+def run_case(
+    name, config, exp, planner, candidate, steps, repeats, seed, writer, states
+):
     case_seed = int.from_bytes(
         hashlib.sha256(f"{seed}/{name}".encode()).digest()[:8], "big"
     )
@@ -272,7 +273,7 @@ def run_case(name, config, exp, planner, candidate, steps, repeats, seed, writer
     for rep in range(1, repeats + 1):
         order = ("A", "B") if rep % 2 else ("B", "A")
         for arm in order:
-            rows, observed, outcome, goal_error = closed_loop(
+            rows, outcome, goal_error = closed_loop(
                 exp, planner, scene, objective, functions[arm], arm, rep
             )
             writer.writerows(dict(r, case=name) for r in rows)
@@ -288,10 +289,9 @@ def run_case(name, config, exp, planner, candidate, steps, repeats, seed, writer
                     goal_error=goal_error,
                 )
             )
-            if arm == "A":
-                trace = observed
         replay = {"A": [], "B": []}
-        for k, obs in enumerate(trace):
+        for k, state in enumerate(states[:steps]):
+            obs = scene.observation(k, state[:2], state[2:])
             for arm in order if k % 2 == 0 else order[::-1]:
                 planner.reset_for_comparison()  # identical cold start on this fixed replay input
                 row = call(
@@ -344,6 +344,11 @@ def run(args):
         )
     paths = {name: root / suite["cases"][name]["experiment"] for name in names}
     experiments = {name: Experiment(path) for name, path in paths.items()}
+    replay_dir = root / suite["replay_directory"]
+    states = {
+        name: load_states(replay_dir, name, paths[name], exp)
+        for name, exp in experiments.items()
+    }
     if args.steps is not None and any(args.steps > e.T() for e in experiments.values()):
         raise ValueError("--steps exceeds a selected native scene duration")
     try:
@@ -379,6 +384,7 @@ def run(args):
         else None,
         suite_sha256=file_hash(args.suite),
         scene_source_revision=suite.get("source_revision"),
+        replay_generation_sha256=file_hash(replay_dir / "generation.json"),
         planner_sha256=file_hash(planner_path),
         planner=settings,
         repeats=args.repeat,
@@ -393,6 +399,7 @@ def run(args):
         cases={
             n: dict(
                 scene_sha256=file_hash(paths[n]),
+                replay_sha256=file_hash(replay_dir / (n + ".csv.gz")),
                 source_path=suite["cases"][n].get("source_path"),
                 native_steps=e.T(),
                 steps=args.steps or e.T(),
@@ -433,6 +440,7 @@ def run(args):
                                 args.repeat,
                                 args.seed,
                                 writer,
+                                states[name],
                             )
                         )
                     finally:

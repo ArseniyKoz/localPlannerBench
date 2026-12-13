@@ -1,4 +1,5 @@
 import csv
+import gzip
 import hashlib
 import json
 import os
@@ -9,6 +10,7 @@ import numpy as np
 import pytest
 
 from plannerbenchmark.exec.input_ab import call, main, summary
+from plannerbenchmark.exec.freeze_inputs import load_states
 from inputs.hold_positions import prepare as hold_positions
 from plannerbenchmark.input_ab import (
     Observation,
@@ -39,6 +41,32 @@ def test_original_scenes():
             hashlib.sha256(SUITE.with_name(name + ".yaml").read_bytes()).hexdigest()
             == sha
         )
+
+
+def test_full_reference_tapes_and_corrupted_prefix(tmp_path):
+    from plannerbenchmark.generic.experiment import Experiment
+
+    directory = SUITE.parent / "replay"
+    for name in ("crossing", "oscillating"):
+        scene_path = SUITE.with_name(name + ".yaml")
+        exp = Experiment(scene_path)
+        states = load_states(directory, name, scene_path, exp)
+        assert states.shape == (exp.T(), 4)
+    meta = json.loads((directory / "generation.json").read_text())
+    target = tmp_path / "oscillating.csv.gz"
+    with gzip.open(directory / target.name, "rb") as source:
+        lines = source.readlines()
+    with gzip.open(target, "wb") as stream:
+        stream.writelines(lines[:-1])
+    (tmp_path / "generation.json").write_text(json.dumps(meta))
+    with pytest.raises(ValueError, match="differ"):
+        load_states(tmp_path, name, scene_path, exp)
+    meta["cases"][name]["trace_sha256"] = hashlib.sha256(
+        target.read_bytes()
+    ).hexdigest()
+    (tmp_path / "generation.json").write_text(json.dumps(meta))
+    with pytest.raises(ValueError, match="incomplete"):
+        load_states(tmp_path, name, scene_path, exp)
 
 
 def observation():
