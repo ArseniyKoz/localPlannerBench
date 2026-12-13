@@ -189,6 +189,7 @@ def main(args):
                 "-q",
                 "tests/test_input_ab.py",
                 "tests/test_fixed_normal.py",
+                "tests/test_input_study.py",
                 *args[1:],
                 env=runtime_env(),
             )

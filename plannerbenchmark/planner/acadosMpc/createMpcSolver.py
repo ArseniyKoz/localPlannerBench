@@ -52,7 +52,7 @@ def create_mpc_solver(pr, exp, build_directory=None):
 
     # Slack for constraints
     ns = nc + nx
-    ocp.constraints.idxsh = np.array(range(nc))
+    ocp.constraints.idxsh = np.arange(nc, dtype=int)
 
     # Slack for state bounds
     ocp.constraints.idxsbx = np.array(range(nx))

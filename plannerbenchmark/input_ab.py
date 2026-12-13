@@ -17,6 +17,14 @@ def frozen(array):
 
 
 @dataclass(frozen=True)
+class MPCInput:
+    """IDs in solver column order and their per-stage parameters."""
+
+    obstacle_ids: tuple
+    parameters: np.ndarray
+
+
+@dataclass(frozen=True)
 class Observation:
     time_s: float
     dt: float
@@ -25,6 +33,26 @@ class Observation:
     obstacle_ids: tuple
     parameters: np.ndarray
     seed: int
+
+    def select_obstacles(self, ids):
+        ids = tuple(ids)
+        _check_ids(ids, self.obstacle_ids)
+        slots = {name: i for i, name in enumerate(self.obstacle_ids)}
+        cols = list(range(4))
+        for name in ids:
+            first = 4 + 3 * slots[name]
+            cols.extend(range(first, first + 3))
+        cols.append(self.parameters.shape[1] - 1)
+        return MPCInput(ids, self.parameters[:, cols])
+
+
+def _check_ids(ids, world):
+    if any(not isinstance(i, str) or i not in world for i in ids) or len(
+        set(ids)
+    ) != len(ids):
+        raise ValueError(
+            "obstacle IDs must be distinct IDs from the current observation"
+        )
 
 
 def identity(obs):
@@ -52,16 +80,20 @@ def load_preparer(spec):
     return preparer
 
 
-def prepare(preparer, observation):
+def prepared_input(preparer, observation):
     """Materialization and validation belong to the input timer in both arms."""
     result = preparer(observation)
+    ids = observation.obstacle_ids
+    if isinstance(result, MPCInput):
+        ids = tuple(result.obstacle_ids)
+        _check_ids(ids, observation.obstacle_ids)
+        result = result.parameters
     if np.ma.isMaskedArray(result) and np.ma.getmaskarray(result).any():
         raise ValueError("MPC input contains masked parameters")
     result = np.asarray(result)
-    if result.shape != observation.parameters.shape or result.dtype.kind not in "iuf":
-        raise ValueError(
-            f"expected a real parameter matrix of shape {observation.parameters.shape}"
-        )
+    shape = (len(observation.parameters), 5 + 3 * len(ids))
+    if result.shape != shape or result.dtype.kind not in "iuf":
+        raise ValueError(f"expected a real parameter matrix of shape {shape}")
     result = np.array(result, dtype=np.float64, order="C", copy=True)
     if (
         not np.isfinite(result).all()
@@ -69,7 +101,11 @@ def prepare(preparer, observation):
         or np.any(result[:, 6:-1:3] < 0)
     ):
         raise ValueError("MPC input has nonfinite entries or invalid radii")
-    return result
+    return MPCInput(ids, result)
+
+
+def prepare(preparer, observation):
+    return prepared_input(preparer, observation).parameters
 
 
 class Scene:

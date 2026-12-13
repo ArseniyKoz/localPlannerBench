@@ -6,33 +6,26 @@ local motion planning algorithms. Running and postprocessing is
 available and we aim to offer a nice interface to implement a wrapper to
 your own motion planner.
 
-## Один MPC, два способа подготовки входа
+## Проверка входных данных MPC
 
-В этом форке можно сравнить свою обработку входных данных со штатной подачей полного прогноза. Обе ветви вызывают один и тот же MPC для 2D-точки с управлением ускорением. По умолчанию используется acados. Включены два авторских сценария с движущимся кругом — прямолинейное пересечение и колебание — и 5 000 фиксированных состояний для парного replay.
-
-```sh
-python tools/input_bench.py setup
-python tools/input_bench.py run --candidate inputs/hold_positions.py:prepare --out results/ab
-```
-
-Для своего варианта добавьте файл `inputs/имя.py` с функцией `prepare(obs)` и укажите его в `--candidate`. Сводка появится в `results/ab/summary.csv`, отдельные вызовы — в `calls.csv`. [Происхождение данных, требования, интерфейс и метрики](examples/point_robot/moving_obstacles/README.md)
-
-## Бейзлайны обхода препятствий
-
-В форке доступны восемь методов из `planning2026_project` — `full-soc`, `nodes`, `exchange`, `safe-1`, `safe-2`, `safe-4`, `promote-1` и `promote-2`. Все они строят ограничения для общей выпуклой задачи и используют Clarabel.
+Робот движется в двумерной среде `localPlannerBench`. Ветка A передаёт acados прогнозы всех препятствий. Ветка B вызывает функцию участника перед тем же MPC. Качество обоих планов оценивается по всему миру.
 
 ```sh
 python tools/input_bench.py setup
-python tools/input_bench.py baselines --out results/baselines
+python tools/input_bench.py run --out results/full
 ```
 
-При полном запуске каждый из восьми методов получает все 5 000 состояний. Это **40 000 вызовов**. Для сравнения двух способов подготовки входа выберите один бейзлайн флагом `--baseline`.
+Это полный запуск одного A/B. Он включает 162 сцены, 21 000 пар состояний replay и 324 эпизода с исполнением действий. По умолчанию B передаёт до трёх ближайших объектов. Два авторских эксперимента сохранены целиком. Ещё 160 сцен построены в этом форке средствами `localPlannerBench`, из них 32 предназначены для разработки и 128 для итоговой проверки.
+
+Участник добавляет `inputs/my_method.py` с функцией `prepare(obs)`. Можно изменить прогноз или вернуть `obs.select_obstacles(ids)` с выбранными объектами. Несколько методов можно указать в одном запуске.
 
 ```sh
-python tools/input_bench.py run --baseline full-soc --candidate inputs/hold_positions.py:prepare --out results/ab-full-soc
+python tools/input_bench.py run --candidate inputs/my_method.py:prepare --candidate inputs/closest_approach_three.py:prepare --out results/team
 ```
 
-В `summary.csv` поле `baseline` указывает метод. `median_paired_speedup` относится к A/B внутри него, `median_speedup_vs_full_soc` — к парным решениям разных конусных стратегий при одинаковых входах. [Каталог методов и допущения переноса](plannerbenchmark/fixed_normal/README.md)
+В `comparison.csv` смотрите строки `split=test`, `family=all`. В них приведены парное изменение задержки, достижение цели без столкновения и интервалы по сценам. `summary.csv` описывает каждый эпизод, `calls.csv` — каждое решение, `manifest.json` — конфигурацию и сборки. [Сцены, требования, интерфейс и метрики](examples/point_robot/moving_obstacles/README.md)
+
+Восемь ранее перенесённых стратегий Clarabel можно выбрать через `run --baseline ИМЯ`. Команда `baselines --out results/references` запускает все восемь на полном входе в replay. [Каталог стратегий](plannerbenchmark/fixed_normal/README.md)
 
 Screenshots
 -----------

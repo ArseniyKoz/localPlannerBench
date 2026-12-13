@@ -34,10 +34,10 @@ def acados_point_mass_model(pr, exp):
     # Costs
     cost_goal = l2_normalized(pos, start, goal)
     cost_input = input_normalized(u=acc, limit=pr.robot_max_acc)
-    cost_coll = sum([custom_collision_potential(pos, robot_size, obs[i:i+2], obs[i+2]) for i in range(0, n_obs*3, 3)])/n_obs
+    cost_coll = sum(custom_collision_potential(pos, robot_size, obs[i:i+2], obs[i+2]) for i in range(0, n_obs*3, 3)) / max(n_obs, 1)
 
     # Constraints
-    constraints = cd.vertcat(*[collision_constraint(pos, robot_size, obs[i:i+2], obs[i+2]) for i in range(0, n_obs*3, 3)])
+    constraints = cd.vertcat(*[collision_constraint(pos, robot_size, obs[i:i+2], obs[i+2]) for i in range(0, n_obs*3, 3)]) if n_obs else cd.SX.zeros(0, 1)
 
     # stage cost
     cost_stage = pr.w_input*cost_input + pr.w_pos*cost_goal + pr.w_coll*cost_coll

@@ -9,8 +9,10 @@ import json
 import os
 import platform
 import random
+import shutil
 import subprocess
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from time import perf_counter_ns
 
@@ -22,14 +24,16 @@ from plannerbenchmark.input_ab import (
     common_objective,
     identity,
     load_preparer,
-    prepare,
+    prepared_input,
 )
 from plannerbenchmark.exec.freeze_inputs import load_states
 from plannerbenchmark.fixed_normal import BASELINES, EXTRA_METHOD, SOURCE_REVISION
+from plannerbenchmark.input_study import expand_suite, reference_states
 
 
 FIELDS = (
     "case",
+    "candidate",
     "baseline",
     "mode",
     "repeat",
@@ -42,6 +46,10 @@ FIELDS = (
     "vy",
     "raw_sha256",
     "input_sha256",
+    "world_obstacles",
+    "mpc_obstacles",
+    "selected_ids",
+    "initially_overlapping",
     "outcome",
     "acados_status",
     "baseline_status",
@@ -60,6 +68,8 @@ FIELDS = (
     "input_ms",
     "mpc_call_ms",
     "total_ms",
+    "solver_setup_ms",
+    "wall_with_setup_ms",
     "ax",
     "ay",
     "raw_nominal_cost",
@@ -73,6 +83,7 @@ FIELDS = (
     "next_y",
     "next_vx",
     "next_vy",
+    "goal_error_after_m",
 )
 
 
@@ -95,15 +106,27 @@ def call(planner, scene, objective, k, obs, preparer, arm, mode, rep):
         y=obs.position[1],
         vx=obs.velocity[0],
         vy=obs.velocity[1],
+        world_obstacles=len(obs.obstacle_ids),
+        initially_overlapping=bool(
+            np.any(
+                np.linalg.norm(
+                    obs.parameters[0, 4:-1].reshape(-1, 3)[:, :2] - obs.position, axis=1
+                )
+                < obs.parameters[0, 6:-1:3] + obs.parameters[0, -1]
+            )
+        ),
         raw_sha256=digest(
             [obs.time_s, obs.dt], obs.position, obs.velocity, obs.parameters
         ),
     )
     start = perf_counter_ns()
     try:
-        inputs = prepare(preparer, obs)
+        submission = prepared_input(preparer, obs)
+        inputs = submission.parameters
+        solver_obs = replace(obs, obstacle_ids=submission.obstacle_ids)
+        row["mpc_obstacles"] = len(submission.obstacle_ids)
         if hasattr(planner, "validate_input"):
-            planner.validate_input(obs, inputs)
+            planner.validate_input(solver_obs, inputs)
     except Exception as exc:
         elapsed = (perf_counter_ns() - start) / 1e6
         row.update(
@@ -111,12 +134,13 @@ def call(planner, scene, objective, k, obs, preparer, arm, mode, rep):
             error=f"{type(exc).__name__}: {exc}",
             input_ms=elapsed,
             total_ms=elapsed,
+            wall_with_setup_ms=elapsed,
         )
         return row
     ready = perf_counter_ns()
     try:
         if hasattr(planner, "solve_prepared"):
-            action, plan, diagnostics = planner.solve_prepared(obs, inputs)
+            action, plan, diagnostics = planner.solve_prepared(solver_obs, inputs)
             row.update(diagnostics)
         else:
             action = planner.computeAction(
@@ -125,14 +149,24 @@ def call(planner, scene, objective, k, obs, preparer, arm, mode, rep):
             row["acados_status"] = planner.last_status
             plan = planner.control_plan() if planner.last_status == 0 else None
     except Exception as exc:
+        from plannerbenchmark.exec.acados_inputs import SolverBuildError
+
+        if isinstance(exc, SolverBuildError):
+            raise
         row.update(outcome="solver_error", error=f"{type(exc).__name__}: {exc}")
         plan = None
     end = perf_counter_ns()
+    setup_ms = row.get("solver_setup_ms", 0.0)
+    row["selected_ids"] = json.dumps(submission.obstacle_ids, separators=(",", ":"))
     row.update(
         input_ms=(ready - start) / 1e6,
-        mpc_call_ms=(end - ready) / 1e6,
-        total_ms=(end - start) / 1e6,
-        input_sha256=digest(inputs),
+        mpc_call_ms=(end - ready) / 1e6 - setup_ms,
+        total_ms=(end - start) / 1e6 - setup_ms,
+        solver_setup_ms=setup_ms,
+        wall_with_setup_ms=(end - start) / 1e6,
+        input_sha256=hashlib.sha256(
+            row["selected_ids"].encode() + inputs.astype("<f8", copy=False).tobytes()
+        ).hexdigest(),
     )
     if plan is None:
         status = row.get("baseline_outcome", "solver_failed")
@@ -177,6 +211,9 @@ def closed_loop(exp, planner, scene, objective, preparer, arm, rep):
                 next_y=state["x"][1],
                 next_vx=state["xdot"][0],
                 next_vy=state["xdot"][1],
+                goal_error_after_m=float(
+                    np.linalg.norm(state["x"] - scene.params[k + 1, 2:4])
+                ),
             )
             expected = (
                 obs.position + scene.dt * obs.velocity + 0.5 * scene.dt**2 * action
@@ -205,7 +242,19 @@ def safe_plan(row):
     return row["outcome"] == "solved" and row["plan_clearance_lower_m"] >= 0
 
 
-def summary(rows, case, mode, arm, rep, steps, paired=(), outcome="", goal_error=None):
+def summary(
+    rows,
+    case,
+    mode,
+    arm,
+    rep,
+    steps,
+    paired=(),
+    outcome="",
+    goal_error=None,
+    dt=None,
+    goal_tol=None,
+):
     solved = [r for r in rows if r["outcome"] == "solved"]
     times = [r["total_ms"] for r in rows]
     mpc_times = [r["mpc_call_ms"] for r in rows if "mpc_call_ms" in r]
@@ -219,6 +268,25 @@ def summary(rows, case, mode, arm, rep, steps, paired=(), outcome="", goal_error
         arm=arm,
         scheduled_scene_steps=steps,
         attempts=len(rows),
+        world_obstacles=rows[0].get("world_obstacles") if rows else None,
+        mean_mpc_obstacles=float(
+            np.mean([r["mpc_obstacles"] for r in rows if "mpc_obstacles" in r])
+        )
+        if any("mpc_obstacles" in r for r in rows)
+        else None,
+        solver_setup_ms=sum(r.get("solver_setup_ms", 0.0) for r in rows),
+        initially_overlapping=sum(r.get("initially_overlapping", False) for r in rows),
+        deadline_ms=1000 * dt if dt else None,
+        deadline_misses=sum(t > 1000 * dt for t in times) if dt else None,
+        safe_on_time=sum(safe_plan(r) and r["total_ms"] <= 1000 * dt for r in rows)
+        if dt
+        else None,
+        first_goal_s=next(
+            (r["time_s"] + dt for r in executed if r["goal_error_after_m"] < goal_tol),
+            None,
+        )
+        if dt and goal_tol
+        else None,
         solved=len(solved),
         safe_plans=sum(map(safe_plan, solved)),
         failed=len(rows) - len(solved),
@@ -335,7 +403,18 @@ def compare_to_full_soc(reference, rows):
 
 
 def run_case(
-    name, config, exp, planners, candidate, steps, repeats, seed, writer, states, modes
+    name,
+    config,
+    exp,
+    planners,
+    candidate,
+    steps,
+    repeats,
+    seed,
+    writer,
+    states,
+    modes,
+    candidate_name=None,
 ):
     case_seed = int.from_bytes(
         hashlib.sha256(f"{seed}/{name}".encode()).digest()[:8], "big"
@@ -350,7 +429,9 @@ def run_case(
     )
     summaries = []
     for rep in range(1, repeats + 1):
-        order = tuple(preparers) if rep % 2 else tuple(reversed(preparers))
+        order = (
+            tuple(preparers) if (case_seed + rep) % 2 else tuple(reversed(preparers))
+        )
         baseline_order = list(planners)
         rng = random.Random(case_seed + rep)
         rng.shuffle(baseline_order)
@@ -366,7 +447,9 @@ def run_case(
                         arm,
                         rep,
                     )
-                    writer.writerows(dict(r, case=name) for r in rows)
+                    writer.writerows(
+                        dict(r, case=name, candidate=candidate_name) for r in rows
+                    )
                     item = summary(
                         rows,
                         name,
@@ -376,6 +459,8 @@ def run_case(
                         steps,
                         outcome=outcome,
                         goal_error=goal_error,
+                        dt=scene.dt,
+                        goal_tol=float(exp.primeGoal().epsilon()),
                     )
                     item.update(compare_to_full_soc(None, rows))
                     summaries.append(item)
@@ -401,7 +486,7 @@ def run_case(
                         rep,
                     )
                     replay[baseline][arm].append(row)
-                    writer.writerow(dict(row, case=name))
+                    writer.writerow(dict(row, case=name, candidate=candidate_name))
         for baseline, arms in replay.items():
             safe_pairs = [
                 (a, b)
@@ -412,7 +497,16 @@ def run_case(
             ]
             for arm in preparers:
                 pairs = safe_pairs if arm == "B" else [(a, a) for a, _ in safe_pairs]
-                item = summary(arms[arm], name, "replay", arm, rep, steps, paired=pairs)
+                item = summary(
+                    arms[arm],
+                    name,
+                    "replay",
+                    arm,
+                    rep,
+                    steps,
+                    paired=pairs,
+                    dt=scene.dt,
+                )
                 if candidate is None:
                     item["paired_safe_calls"] = None
                 reference = (
@@ -429,12 +523,31 @@ def file_hash(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def cpu_affinity():
+    if hasattr(os, "sched_getaffinity"):
+        return sorted(os.sched_getaffinity(0))
+    if os.name == "nt":
+        import ctypes
+
+        mask, system = ctypes.c_size_t(), ctypes.c_size_t()
+        win = ctypes.windll.kernel32
+        if win.GetProcessAffinityMask(
+            win.GetCurrentProcess(), ctypes.byref(mask), ctypes.byref(system)
+        ):
+            return [i for i in range(mask.value.bit_length()) if (mask.value >> i) & 1]
+    return None
+
+
 def run(args):
+    with tempfile.TemporaryDirectory(prefix="localplanner_input_") as build:
+        return run_study(args, Path(build))
+
+
+def run_study(args, build):
+    started = perf_counter_ns()
     from plannerbenchmark.generic.experiment import Experiment
-    from plannerbenchmark.planner.acadosMpcPlanner import (
-        AcadosMpcConfig,
-        AcadosMpcPlanner,
-    )
+    from plannerbenchmark.exec.acados_inputs import AcadosBuilds, AcadosInputs
+    from plannerbenchmark.planner.acadosMpcPlanner import AcadosMpcConfig
 
     requested = args.baseline or (["all"] if args.raw_only else ["acados"])
     selected = [
@@ -469,16 +582,24 @@ def run(args):
     mode = args.mode or ("replay" if args.raw_only else "both")
     modes = ("replay", "closed_loop") if mode == "both" else (mode.replace("-", "_"),)
 
-    suite = yaml.safe_load(args.suite.read_text(encoding="utf-8"))
-    names = args.case or list(suite["cases"])
-    if len(set(names)) != len(names) or set(names) - suite["cases"].keys():
-        raise ValueError("case names must be distinct entries in the suite")
+    suite = expand_suite(args.suite, build)
+    eligible = [
+        n
+        for n, c in suite["cases"].items()
+        if args.split == "all" or c["split"] == args.split
+    ]
+    names = args.case or eligible
+    if not names or len(set(names)) != len(names) or set(names) - set(eligible):
+        raise ValueError("select distinct available cases in the requested split")
     if args.repeat < 1 or args.steps is not None and args.steps < 1:
         raise ValueError("repeat and steps must be positive")
-    candidate_spec = (
-        None if args.raw_only else args.candidate or "inputs/hold_positions.py:prepare"
+    candidate_specs = (
+        [None]
+        if args.raw_only
+        else args.candidate or ["inputs/nearest_three.py:prepare"]
     )
-    candidate = load_preparer(candidate_spec) if candidate_spec else None
+    if len(set(candidate_specs)) != len(candidate_specs):
+        raise ValueError("candidate names must be distinct")
     root = args.suite.resolve().parent
     planner_path = root / suite["planner"]
     settings = yaml.safe_load(planner_path.read_text(encoding="utf-8"))
@@ -487,20 +608,61 @@ def run(args):
             "this protocol expects one AcadosMpc point-robot configuration"
         )
     paths = {name: root / suite["cases"][name]["experiment"] for name in names}
+    if args.export_scenes:
+        args.export_scenes.mkdir(parents=True, exist_ok=False)
+        catalogue = {}
+        for name, path in paths.items():
+            if Path(name).name != name or name in (".", ".."):
+                raise ValueError(f"case name must be a filename for export: {name}")
+            target = args.export_scenes / (name + ".yaml")
+            shutil.copyfile(path, target)
+            catalogue[name] = {
+                k: v for k, v in suite["cases"][name].items() if k != "experiment"
+            }
+            catalogue[name].update(file=target.name, sha256=file_hash(target))
+        (args.export_scenes / "catalogue.json").write_text(
+            json.dumps(
+                dict(source_revision=suite.get("source_revision"), cases=catalogue),
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        print(
+            f"Exported {len(paths)} localPlannerBench scene files to {args.export_scenes}"
+        )
+        return 0
+    if args.list_cases:
+        print("case,split,family,obstacles,steps,dt_s")
+        for name, path in paths.items():
+            spec = yaml.safe_load(path.read_text(encoding="utf-8"))
+            info = suite["cases"][name]
+            print(
+                f"{name},{info['split']},{info['family']},{len(spec['obstacles'])},{spec['T']},{spec['dt']}"
+            )
+        return 0
+    candidates = {
+        spec: load_preparer(spec) if spec else None for spec in candidate_specs
+    }
     experiments = {name: Experiment(path) for name, path in paths.items()}
     replay_dir = root / suite["replay_directory"]
     states = {
-        name: load_states(replay_dir, name, paths[name], exp)
+        name: (
+            reference_states(exp)
+            if suite["cases"][name]["origin"] == "generated"
+            else load_states(replay_dir, name, paths[name], exp)
+        )
         for name, exp in experiments.items()
     }
     if args.steps is not None and any(args.steps > e.T() for e in experiments.values()):
         raise ValueError("--steps exceeds a selected native scene duration")
-    try:
-        candidate_source = (
-            inspect.getsourcefile(candidate) if candidate is not None else None
-        )
-    except TypeError:
-        candidate_source = None
+    sources = {}
+    for spec, function in candidates.items():
+        if function is not None:
+            try:
+                path = inspect.getsourcefile(function)
+            except TypeError:
+                path = None
+            sources[spec] = file_hash(path) if path else None
     repo = Path(__file__).resolve().parents[2]
     revision = subprocess.run(
         ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True, capture_output=True
@@ -520,12 +682,17 @@ def run(args):
     )
     manifest = dict(
         state="running",
-        protocol="point-mpc-input-ab-v2",
-        candidate=candidate_spec,
+        protocol="point-mpc-input-ab-v3",
+        split=args.split,
+        prefix_steps=args.steps,
+        candidate=candidate_specs[0] if len(candidate_specs) == 1 else None,
+        candidates=sources,
         baselines=selected,
         modes=modes,
         arms=["A"] if args.raw_only else ["A", "B"],
-        candidate_sha256=file_hash(candidate_source) if candidate_source else None,
+        candidate_sha256=sources.get(candidate_specs[0])
+        if len(candidate_specs) == 1
+        else None,
         revision=revision.stdout.strip() or None,
         git_dirty=bool(dirty.stdout) if dirty.returncode == 0 else None,
         acados_revision=backend_revision.stdout.strip()
@@ -541,6 +708,11 @@ def run(args):
         python=platform.python_version(),
         machine=platform.platform(),
         cpu=platform.processor(),
+        cpu_affinity=cpu_affinity(),
+        threads={
+            key: os.environ.get(key)
+            for key in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS")
+        },
         packages={
             n: importlib.metadata.version(n)
             for n in (
@@ -551,7 +723,20 @@ def run(args):
         cases={
             n: dict(
                 scene_sha256=file_hash(paths[n]),
-                replay_sha256=file_hash(replay_dir / (n + ".csv.gz")),
+                replay_sha256=(
+                    digest(states[n])
+                    if suite["cases"][n]["origin"] == "generated"
+                    else file_hash(replay_dir / (n + ".csv.gz"))
+                ),
+                replay_source=(
+                    "bounded_goal_driver_v1"
+                    if suite["cases"][n]["origin"] == "generated"
+                    else "native_frozen_acados"
+                ),
+                **{
+                    k: suite["cases"][n][k]
+                    for k in ("split", "family", "origin", "seed")
+                },
                 source_path=suite["cases"][n].get("source_path"),
                 native_steps=e.T(),
                 steps=args.steps or e.T(),
@@ -586,44 +771,57 @@ def run(args):
 
     save()
     summaries = []
+    builds = AcadosBuilds(build, settings)
+    manifest["acados_builds"] = builds.builds
     try:
         with (args.out / "calls.csv").open("x", encoding="utf-8", newline="") as log:
             writer = csv.DictWriter(log, fieldnames=FIELDS)
             writer.writeheader()
             for name, exp in experiments.items():
-                with tempfile.TemporaryDirectory(prefix="input_ab_") as build:
-                    config = AcadosMpcConfig(**settings)
-                    planners = {
-                        baseline: (
-                            AcadosMpcPlanner(exp, build_directory=build, **settings)
-                            if baseline == "acados"
-                            else FixedNormalPlanner(baseline, config)
+                config = AcadosMpcConfig(**settings)
+                planners = {
+                    b: AcadosInputs(exp, builds)
+                    if b == "acados"
+                    else FixedNormalPlanner(b, config)
+                    for b in selected
+                }
+                order = list(candidates)
+                random.Random(f"{args.seed}/{name}/inputs").shuffle(order)
+                for spec in order:
+                    case_rows = run_case(
+                        name,
+                        suite["cases"][name],
+                        exp,
+                        planners,
+                        candidates[spec],
+                        args.steps or exp.T(),
+                        args.repeat,
+                        args.seed,
+                        writer,
+                        states[name],
+                        modes,
+                        spec,
+                    )
+                    for row in case_rows:
+                        row.update(
+                            candidate=spec,
+                            split=suite["cases"][name]["split"],
+                            family=suite["cases"][name]["family"],
                         )
-                        for baseline in selected
-                    }
-                    try:
-                        summaries.extend(
-                            run_case(
-                                name,
-                                suite["cases"][name],
-                                exp,
-                                planners,
-                                candidate,
-                                args.steps or exp.T(),
-                                args.repeat,
-                                args.seed,
-                                writer,
-                                states[name],
-                                modes,
-                            )
-                        )
-                    finally:
-                        planners.clear()
-                log.flush()
+                    summaries.extend(case_rows)
+                    log.flush()
+                    print(
+                        f"{name} {spec or 'references'}: {sum(r['attempts'] for r in case_rows)} calls",
+                        flush=True,
+                    )
         with (args.out / "summary.csv").open("x", encoding="utf-8", newline="") as file:
             writer = csv.DictWriter(file, fieldnames=summaries[0])
             writer.writeheader()
             writer.writerows(summaries)
+        if not args.raw_only:
+            from plannerbenchmark.exec.input_report import write_comparison
+
+            write_comparison(args.out / "comparison.csv", summaries, args.seed)
         manifest["state"] = "complete"
     except BaseException as exc:
         manifest.update(
@@ -632,7 +830,9 @@ def run(args):
         )
         raise
     finally:
+        manifest["elapsed_seconds"] = (perf_counter_ns() - started) / 1e9
         save()
+        builds.solvers.clear()
     for s in summaries:
         detail = s["episode_outcome"]
         if s["mode"] == "replay" and s["arm"] == "B":
@@ -667,11 +867,25 @@ def main(argv=None):
     parser.add_argument(
         "--suite",
         type=Path,
-        default=Path("examples/point_robot/moving_obstacles/suite.yaml"),
+        default=Path("examples/point_robot/moving_obstacles/study.yaml"),
+    )
+    parser.add_argument(
+        "--split", choices=("all", "native", "dev", "test"), default="all"
+    )
+    parser.add_argument(
+        "--list-cases",
+        action="store_true",
+        help="print the selected scene catalogue and exit",
+    )
+    parser.add_argument(
+        "--export-scenes",
+        type=Path,
+        help="write the selected native-format experiment YAMLs to a new directory and exit",
     )
     parser.add_argument(
         "--candidate",
-        help="module:callable or file.py:callable, called immediately before the same MPC",
+        action="append",
+        help="module:callable or file.py:callable, repeat to benchmark multiple input methods",
     )
     parser.add_argument(
         "--baseline",
@@ -720,7 +934,7 @@ def main(argv=None):
         print("Clarabel collision baselines: " + ", ".join(BASELINES))
         print("Optional existing comparison method: " + EXTRA_METHOD)
         return 0
-    if args.out is None:
+    if args.out is None and not args.list_cases and not args.export_scenes:
         parser.error("--out NEW_DIR is required for a run")
     try:
         return run(args)
