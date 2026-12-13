@@ -1,0 +1,13 @@
+# Mechanical data are the authors' original files. Bounds certify interpolation
+# of the true centres during a simulator interval, independently of planner input.
+planner: ../setup/acados_mpc.yaml
+source_revision: 088bcdb253765d2ce0769c301b6313423794b7b8
+cases:
+  crossing:
+    experiment: crossing.yaml
+    source_path: experiments/3_moving_obstacles/pointMass/setup/exp.yaml
+    obstacle_acceleration_bounds_mps2: {obst0: 0.0}
+  oscillating:
+    experiment: oscillating.yaml
+    source_path: experiments/3_moving_obstacles/pointMass/setup/invert.yaml
+    obstacle_acceleration_bounds_mps2: {obst0: 2.5}

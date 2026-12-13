@@ -37,17 +37,20 @@ class AcadosMpcConfig(PlannerConfig):
 
 
 class AcadosMpcPlanner(Planner):
-    def __init__(self, exp, **kwargs):
+    def __init__(self, exp, *, build_directory=None, **kwargs):
         super().__init__(exp, **kwargs)
         self._config = AcadosMpcConfig(**kwargs)
 
         self._mpc_feasible = False
+        self.last_status = None
+        self._build_directory = build_directory
 
         self._init_problem()
 
     def _init_problem(self):
         # Regenerate solver
-        self._acados_ocp_solver, self._extract_params = create_mpc_solver(self._config, self._exp)
+        self._acados_ocp_solver, self._extract_params = create_mpc_solver(
+            self._config, self._exp, self._build_directory)
 
         # TODO: add option to load pregenerated solver
         
@@ -56,6 +59,18 @@ class AcadosMpcPlanner(Planner):
 
     def reset(self):
         pass
+
+    def reset_for_comparison(self):
+        """Restore identical optimizer memory for independent A/B trials."""
+        self._acados_ocp_solver.reset()
+        self._mpc_feasible = False
+        self.last_status = None
+
+    def control_plan(self):
+        """Return a fresh acceleration plan only after a successful MPC solve."""
+        if self.last_status != 0:
+            return None
+        return self._mpc_u_plan.T.copy()
 
     def setObstacles(self, obsts, r_body):
         self._mpc_feasible = False
@@ -74,7 +89,7 @@ class AcadosMpcPlanner(Planner):
     def concretize(self):
         pass
 
-    def computeAction(self, *args):
+    def computeAction(self, *args, stage_parameters=None):
         robot_state_current = np.array(args).flatten() # [x, y , vx, vy]
         logging.debug(f"STATE {robot_state_current}")
 
@@ -95,17 +110,20 @@ class AcadosMpcPlanner(Planner):
             x_traj_init = np.tile(np.array(robot_state_current).reshape((-1, 1)), (1, self._config.N))
             u_traj_init = self._mpc_u_plan = np.zeros((self._exp.n(), self._config.N))
 
-        param_this_stage = self._extract_params(self._exp)
+        if stage_parameters is None:
+            params = self._extract_params(self._exp)
+            stage_parameters = np.broadcast_to(params, (self._config.N + 1, len(params)))
 
         for iStage in range(0, self._config.N):
             self._acados_ocp_solver.set(iStage, 'x', x_traj_init[:, iStage])
             self._acados_ocp_solver.set(iStage, 'u', u_traj_init[:, iStage])
-            self._acados_ocp_solver.set(iStage, 'p', param_this_stage)
+            self._acados_ocp_solver.set(iStage, 'p', stage_parameters[iStage])
 
-        self._acados_ocp_solver.set(iStage+1, 'p', param_this_stage)
+        self._acados_ocp_solver.set(self._config.N, 'p', stage_parameters[self._config.N])
 
         # Call the solver
         status = self._acados_ocp_solver.solve()
+        self.last_status = int(status)
 
         # NOTE: In case of solver infeasibility, keeps previous action.
         if status != 0:     # infeasible 

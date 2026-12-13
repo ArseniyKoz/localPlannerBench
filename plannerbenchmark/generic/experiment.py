@@ -7,12 +7,6 @@ import logging
 import planarenvs.point_robot
 import planarenvs.n_link_reacher
 import planarenvs.ground_robots
-import urdfenvs.tiago_reacher
-import urdfenvs.panda_reacher
-import urdfenvs.mobile_reacher
-import urdfenvs.albert_reacher
-import urdfenvs.boxer_robot
-import urdfenvs.point_robot_urdf
 
 from forwardkinematics.fksCommon.fk_creator import FkCreator
 from MotionPlanningEnv.obstacleCreator import ObstacleCreator
@@ -67,6 +61,11 @@ class Experiment(object):
             for obst in self._setup["obstacles"]:
                 obstData = self._setup["obstacles"][obst]
                 obstType = obstData['type']
+                if obstType == "analyticSphereObstacle":
+                    # The moving-obstacles research branch predates the 0.1.22 schema.
+                    obstType = "analyticSphere"
+                    obstData = dict(obstData, type=obstType)
+                    obstData.pop("dynamic", None)
                 obstName = obst
                 self._obstacles.append(self._obstacleCreator.createObstacle(obstType, obstName, obstData))
 
@@ -149,6 +148,15 @@ class Experiment(object):
         return self._motionPlanningGoal.dynamicGoals()
 
     def env(self, render=False):
+        if self.envName() not in gym.envs.registry.env_specs:
+            # The planar environments are already registered. Only import the
+            # optional Bullet/URDF backends when a different robot is requested.
+            import urdfenvs.tiago_reacher
+            import urdfenvs.panda_reacher
+            import urdfenvs.mobile_reacher
+            import urdfenvs.albert_reacher
+            import urdfenvs.boxer_robot
+            import urdfenvs.point_robot_urdf
         if self.robotType() == 'planarArm':
             return gym.make(self.envName(), render=render, n=self.n(), dt=self.dt())
         else:

@@ -6,6 +6,17 @@ local motion planning algorithms. Running and postprocessing is
 available and we aim to offer a nice interface to implement a wrapper to
 your own motion planner.
 
+## Один MPC, два способа подготовки входа
+
+В этом форке можно сравнить свою обработку входных данных со штатной подачей полного прогноза. Обе ветви вызывают один acados MPC для 2D-точки с управлением ускорением. Включены два авторских сценария с движущимся кругом — прямолинейное пересечение и колебание.
+
+```sh
+python tools/input_bench.py setup
+python tools/input_bench.py run --candidate inputs/hold_positions.py:prepare --out results/ab
+```
+
+Для своего варианта добавьте файл `inputs/имя.py` с функцией `prepare(obs)` и укажите его в `--candidate`. Сводка появится в `results/ab/summary.csv`, отдельные вызовы — в `calls.csv`. [Происхождение данных, требования, интерфейс и метрики](examples/point_robot/moving_obstacles/README.md)
+
 Screenshots
 -----------
 

@@ -6,7 +6,7 @@ from acados_template import AcadosOcp, AcadosOcpSolver
 
 import os
 
-def create_mpc_solver(pr, exp):
+def create_mpc_solver(pr, exp, build_directory=None):
 
     # TODO: support more experiment envs
     if exp.envName() == "point-robot-acc-v0":
@@ -89,9 +89,16 @@ def create_mpc_solver(pr, exp):
     ocp.solver_options.qp_solver_iter_max = 100  
 
     # code generation options
-    ocp.code_export_directory = f"{os.path.dirname(os.path.abspath(__file__))}/point_mass_mpc_c_generated_code"
+    workdir = os.path.abspath(build_directory or os.path.dirname(__file__)).replace(os.sep, "/")
+    ocp.code_export_directory = f"{workdir}/point_mass_mpc_c_generated_code"
     ocp.solver_options.print_level = 0
 
     # Generate the solver
-    return AcadosOcpSolver(acados_ocp=ocp, json_file=f"{os.path.dirname(os.path.abspath(__file__))}/point_mass_acados_ocp.json"), extract_params
+    kwargs = {}
+    if os.name == "nt":
+        from acados_template import ocp_get_default_cmake_builder
+        builder = ocp_get_default_cmake_builder()
+        builder.generator = os.environ.get("CMAKE_GENERATOR", "Visual Studio 17 2022")
+        kwargs["cmake_builder"] = builder
+    return AcadosOcpSolver(acados_ocp=ocp, json_file=f"{workdir}/point_mass_acados_ocp.json", **kwargs), extract_params
 
