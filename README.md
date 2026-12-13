@@ -1,6 +1,8 @@
 Local Motion Planning Benchmark Suite
 =====================================
 
+[Инструкция участнику команды — как добавить метод и отправить его на сравнение](guide.md)
+
 This repository is meant to allow quick comparison between different
 local motion planning algorithms. Running and postprocessing is
 available and we aim to offer a nice interface to implement a wrapper to
@@ -86,7 +88,7 @@ Installation
 You first have to download the repository
 
 ``` {.sourceCode .bash}
-git clone git@github.com:maxspahn/localPlannerBench.git
+git clone https://github.com/ArseniyKoz/localPlannerBench.git
 ```
 
 Then, you can install the package using pip as:
