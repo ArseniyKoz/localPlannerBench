@@ -8,7 +8,7 @@ your own motion planner.
 
 ## Один MPC, два способа подготовки входа
 
-В этом форке можно сравнить свою обработку входных данных со штатной подачей полного прогноза. Обе ветви вызывают один acados MPC для 2D-точки с управлением ускорением. Включены два авторских сценария с движущимся кругом — прямолинейное пересечение и колебание — и 5 000 фиксированных состояний для парного replay.
+В этом форке можно сравнить свою обработку входных данных со штатной подачей полного прогноза. Обе ветви вызывают один и тот же MPC для 2D-точки с управлением ускорением. По умолчанию используется acados. Включены два авторских сценария с движущимся кругом — прямолинейное пересечение и колебание — и 5 000 фиксированных состояний для парного replay.
 
 ```sh
 python tools/input_bench.py setup
@@ -16,6 +16,23 @@ python tools/input_bench.py run --candidate inputs/hold_positions.py:prepare --o
 ```
 
 Для своего варианта добавьте файл `inputs/имя.py` с функцией `prepare(obs)` и укажите его в `--candidate`. Сводка появится в `results/ab/summary.csv`, отдельные вызовы — в `calls.csv`. [Происхождение данных, требования, интерфейс и метрики](examples/point_robot/moving_obstacles/README.md)
+
+## Бейзлайны обхода препятствий
+
+В форке доступны восемь методов из `planning2026_project` — `full-soc`, `nodes`, `exchange`, `safe-1`, `safe-2`, `safe-4`, `promote-1` и `promote-2`. Все они строят ограничения для общей выпуклой задачи и используют Clarabel.
+
+```sh
+python tools/input_bench.py setup
+python tools/input_bench.py baselines --out results/baselines
+```
+
+При полном запуске каждый из восьми методов получает все 5 000 состояний. Это **40 000 вызовов**. Для сравнения двух способов подготовки входа выберите один бейзлайн флагом `--baseline`.
+
+```sh
+python tools/input_bench.py run --baseline full-soc --candidate inputs/hold_positions.py:prepare --out results/ab-full-soc
+```
+
+В `summary.csv` поле `baseline` указывает метод. `median_paired_speedup` относится к A/B внутри него, `median_speedup_vs_full_soc` — к парным решениям разных конусных стратегий при одинаковых входах. [Каталог методов и допущения переноса](plannerbenchmark/fixed_normal/README.md)
 
 Screenshots
 -----------

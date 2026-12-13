@@ -129,6 +129,7 @@ def setup():
         "gym==0.21.0",
         "numpy==1.23.5",
         "scipy==1.10.1",
+        "clarabel==0.11.1",
         "casadi==3.6.7",
         "matplotlib==3.7.5",
         "planarenvs==1.0.4",
@@ -164,17 +165,18 @@ def runtime_env():
 def main(args):
     if args == ["setup"]:
         setup()
-    elif args and args[0] in ("run", "test", "freeze"):
+    elif args and args[0] in ("run", "baselines", "test", "freeze"):
         if not PYTHON.is_file():
             raise ValueError("run 'python tools/input_bench.py setup' first")
-        if args[0] in ("run", "freeze"):
+        if args[0] in ("run", "baselines", "freeze"):
             command(
                 PYTHON,
                 "-B",
                 "-m",
                 "plannerbenchmark.exec.input_ab"
-                if args[0] == "run"
+                if args[0] in ("run", "baselines")
                 else "plannerbenchmark.exec.freeze_inputs",
+                *(["--raw-only"] if args[0] == "baselines" else []),
                 *args[1:],
                 env=runtime_env(),
             )
@@ -186,12 +188,13 @@ def main(args):
                 "pytest",
                 "-q",
                 "tests/test_input_ab.py",
+                "tests/test_fixed_normal.py",
                 *args[1:],
                 env=runtime_env(),
             )
     else:
         raise ValueError(
-            "usage: python tools/input_bench.py setup | test | run [options] | freeze --out NEW_DIR"
+            "usage: python tools/input_bench.py setup | test | run [options] | baselines [options] | freeze --out NEW_DIR"
         )
 
 
