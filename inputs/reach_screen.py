@@ -48,19 +48,10 @@ def interval_scores(obs):
 
 
 def prepare(obs):
-    """Keep forecast threats, reverting to the full input for close multi-disc encounters."""
+    """Keep the original forecast during encounters; use the obstacle-free model on clear frames."""
     n = len(obs.obstacle_ids)
-    if n <= 4:
+    if n <= 4 or obs.time_s == 0.0:
         return obs.parameters
-    scores = interval_scores(obs)
-    near_steps = max(1, int(np.ceil(NEAR_SECONDS / obs.dt - 1e-12)))
-    if np.count_nonzero(scores[:near_steps].min(axis=0) <= SOFT_COST_MARGIN) >= 2:
+    if np.any(interval_scores(obs) <= SOFT_COST_MARGIN):
         return obs.parameters
-    bound = scores.min(axis=0)
-    needed = int(np.count_nonzero(bound <= SOFT_COST_MARGIN))
-    # Rounding up amortizes native builds. It never removes a flagged disc.
-    keep = next(size for size in (3, 6, 12, n) if size >= needed)
-    if keep >= n:
-        return obs.parameters
-    chosen = np.argsort(bound, kind="stable")[:keep]
-    return obs.select_obstacles(obs.obstacle_ids[i] for i in sorted(chosen))
+    return obs.select_obstacles(())

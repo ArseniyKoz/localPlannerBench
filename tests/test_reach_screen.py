@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 
 from inputs.reach_screen import (
@@ -18,7 +20,7 @@ def observation(centres, dt=0.1, velocity=(0.0, 0.0)):
         (np.zeros((stages, 4)), discs.reshape(stages, -1), np.full(stages, 0.24))
     )
     return Observation(
-        0.0,
+        1.0,
         dt,
         np.zeros(2),
         np.asarray(velocity),
@@ -28,18 +30,22 @@ def observation(centres, dt=0.1, velocity=(0.0, 0.0)):
     )
 
 
-def test_swept_encounter_and_all_flagged_discs_are_retained():
+def test_swept_encounter_preserves_the_full_world():
     centres = np.full((12, 20, 2), 20.0)
     centres[:, :7, 0] = ((np.arange(12) - 9.5) * 3.0)[:, None]
     centres[:, :7, 1] = 0.0
     obs = observation(centres)
+    assert prepare(obs) is obs.parameters
+
+
+def test_clear_dense_world_passes_an_empty_model_after_initialization():
+    obs = observation(np.full((21, 20, 2), 8.0))
+    assert prepare(replace(obs, time_s=0.0)) is obs.parameters
     reduced = prepare(obs)
-    assert isinstance(reduced, MPCInput)
-    assert len(reduced.obstacle_ids) == 12
-    assert set(obs.obstacle_ids[:7]) <= set(reduced.obstacle_ids)
-    assert reduced.obstacle_ids == tuple(
-        i for i in obs.obstacle_ids if i in reduced.obstacle_ids
-    )
+    assert isinstance(reduced, MPCInput) and reduced.obstacle_ids == ()
+    np.testing.assert_array_equal(reduced.parameters[:, :4], obs.parameters[:, :4])
+    np.testing.assert_array_equal(reduced.parameters[:, -1], obs.parameters[:, -1])
+    assert reduced.parameters.shape == (21, 5)
 
 
 def test_crowded_and_small_worlds_return_the_original_input():
