@@ -282,7 +282,9 @@ def verify(directory, suite_path, require_full=False):
                 solved = row["outcome"] == "solved"
                 safe = solved and float(row["plan_clearance_lower_m"]) >= 0
                 if row["mode"] == "replay" and row["input_sha256"]:
-                    input_key = (row["baseline"], k, row["input_sha256"])
+                    policy = row["arm"] == "B" and row["candidate"] in manifest.get("solver_candidates", {})
+                    variant = row["candidate"] if policy else None
+                    input_key = (row["baseline"], variant, k, row["input_sha256"])
                     status = (
                         row["outcome"],
                         row["acados_status"],

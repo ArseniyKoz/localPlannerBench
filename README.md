@@ -1,6 +1,37 @@
 Local Motion Planning Benchmark Suite
 =====================================
 
+## Adaptive Correction PPO · запуск форка
+
+Кандидат `inputs/adaptive_ppo.py:prepare` использует полный прогноз препятствий и меняет ход SQP в ветке B. Ветка A запускает штатный acados. Используйте **весь этот форк**. Если перенести только файл кандидата в исходный репозиторий, там обе ветки будут запускать обычный MPC.
+
+```sh
+git clone --branch codex/adaptive-correction-ppo https://github.com/PavlovIS777/localPlannerBench.git
+cd localPlannerBench
+python tools/input_bench.py setup
+python tools/input_bench.py run --split dev --candidate inputs/adaptive_ppo.py:prepare --out results/ppo-dev
+python tools/input_bench.py verify results/ppo-dev
+```
+
+Для сравнения на 128 тестовых сценах после установки выполните
+
+```sh
+python tools/input_bench.py run --split test --candidate inputs/adaptive_ppo.py:prepare --out results/ppo-test
+python tools/input_bench.py verify results/ppo-test
+```
+
+Для повторного прогона укажите новый каталог. Веса [adaptive_ppo.npz](inputs/adaptive_ppo.npz) входят в репозиторий. Для инференса достаточно NumPy из окружения стенда. GPU, PyTorch и обучение не требуются.
+
+### Что сравнивается
+
+Обе ветки используют одинаковые прогнозы, целевую функцию, ограничения и горизонт из 20 шагов по 0,1 с. Ветка B сдвигает предыдущий план и делает до трёх полных итераций SQP. Только при исчерпании этого лимита сеть выбирает шаг и одно из трёх действий — продолжить, поправить текущее управление или сбросить итерацию и предложить новое приближение. Итоговое управление вычисляет acados. Лимит B равен 40 итерациям с учётом первых трёх, у A штатный лимит 400. Разница во времени отражает весь метод, включая разные бюджеты и передачу траекторий.
+
+В [реализации кандидата](inputs/adaptive_ppo.py) функция `prepare` возвращает исходный прогноз. Расширение `prepare.acados_policy` подключает политику только к B и только для acados. Сборки A и B разделены. Обычные кандидаты по-прежнему используют штатный решатель. При replay проверка одинаковых ответов выполняется отдельно для каждого варианта решателя. Контроль исходного мира, динамики и зазоров общий.
+
+В `manifest.json` проверьте `solver_candidates` и SHA-256 весов `d4e5e7c07171aeebcf692577f4a8b0e7656f81f9e178f5ac8b8445e4118663ff`. В `calls.csv` для PPO записаны число итераций `sqp`, время acados `solve_ms` и выбор агента `choice`. Пустой выбор означает, что сеть не вызывалась. Полное время берите из `total_ms`. В `comparison.csv` строки `family=all` показывают p95 в replay и долю успешных поездок в closed loop.
+
+Веса получены на отдельных 500 сценах, выбор среди трёх запусков выполнен на 100 валидационных сценах. Выбран seed 97, обновление 80. Это ветка для оценки зафиксированной политики. Исходная инструкция команды ниже описывает кандидатов, которые меняют только входы.
+
 [Инструкция участнику команды — как добавить метод и отправить его на сравнение](guide.md)
 
 This repository is meant to allow quick comparison between different
