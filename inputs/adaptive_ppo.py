@@ -1,4 +1,4 @@
-"""Adaptive Correction PPO for the fork's acados candidate hook."""
+"""Multi-Step PPO (seed 42) for the fork's acados candidate hook."""
 
 from pathlib import Path
 import numpy as np

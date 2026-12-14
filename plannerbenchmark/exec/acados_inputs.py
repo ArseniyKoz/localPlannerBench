@@ -86,5 +86,10 @@ class AcadosInputs:
         return (
             action,
             solver.control_plan(),
-            dict(acados_status=solver.last_status, solver_setup_ms=build_ms),
+            dict(
+                acados_status=solver.last_status,
+                solver_setup_ms=build_ms,
+                sqp=int(solver._acados_ocp_solver.get_stats("sqp_iter")),
+                solve_ms=1000 * float(solver._acados_ocp_solver.get_stats("time_tot")),
+            ),
         )
