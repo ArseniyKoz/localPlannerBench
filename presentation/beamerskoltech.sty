@@ -1,0 +1,168 @@
+%% created by Anton Lioznov
+%% Lavton@gmail.com
+% https://github.com/Lavton/SkoltechLaTeXtemplates
+%% It may be distributed and/or modified under the
+%% conditions of the MIT public license
+%%
+%% This version was modified by Alexander Vaniev (a.vaniev@skoltech.ru)
+%% to create MSc Thesis title defense LaTeX template in Skoltech
+%%
+% Local adaptation: use the bundled logo directly.
+\NeedsTeXFormat{LaTeX2e}[1995/12/01]
+\ProvidesPackage{beamerskoltech}[2018/11/03 The style file for beamer class and Skolkovo Institute of Science and Techology]
+
+
+\RequirePackage{kvoptions}
+
+% process the arguments for the package
+\SetupKeyvalOptions{
+    family=KVAR,
+    prefix=KVAR@
+}
+% name of logo
+\DeclareStringOption[nologo]{logo}[default]
+
+\ProcessKeyvalOptions*
+
+\newcommand{\logoname}{\KVAR@logo}
+
+
+\RequirePackage{ifthen}
+\RequirePackage{xcolor}
+
+% https://latex.org/forum/viewtopic.php?t=4392 <-- link about creating beamer themes
+% define colors (green -- for structure and gray -- for titles)
+%\definecolor{skoltechgreen}{cmyk}{0.06, 0, 0.86, 0.35}
+\definecolor{skoltechgreen}{RGB}{170, 197, 8}
+\definecolor{titlegray}{RGB}{89, 89, 89}
+\definecolor{footnotegray}{RGB}{137, 137, 137}
+\setbeamercolor{title}{fg=titlegray}
+\setbeamercolor{frametitle}{fg=titlegray}
+\setbeamercolor{structure}{fg=skoltechgreen}
+\setbeamercolor{footline}{fg=footnotegray}
+
+% new command to point some ideas
+\newcommand{\csk}{\color{skoltechgreen}}
+
+
+% create left border
+% https://tex.stackexchange.com/questions/415968/beamer-right-and-left-borders
+\setbeamertemplate{background canvas}{%
+{\color{skoltechgreen}\rule{10pt}{\dimexpr\paperheight-25pt\relax}}%
+}
+
+% customize frametitle -- add hspace and horizontal line
+% https://tex.stackexchange.com/questions/415621/how-to-customize-the-frame-title-subtitle-main-text-in-terms-of-position-and?rq=1
+% to print vars https://texfaq.org/FAQ-printvar
+\makeatletter
+\newcommand{\skbeforetitle}{}
+\setbeamertemplate{frametitle}{%
+\skbeforetitle{}%
+  \ifbeamercolorempty[bg]{frametitle}{}{\nointerlineskip}%
+  \@tempdima=\textwidth%
+  % `\advance` add to \@tempdima the next margins
+  \advance\@tempdima by\beamer@leftmargin%
+  \advance\@tempdima by\beamer@rightmargin%
+  \begin{beamercolorbox}[sep=1.0cm,left,wd=\the\@tempdima]{frametitle}
+    \usebeamerfont{frametitle}%
+    \vbox{}\vskip-3.25ex%
+    \if@tempswa\else\csname beamer@fteleft\endcsname\fi%
+    \strut\insertframetitle\strut\par%
+    {%
+      \ifx\insertframesubtitle\@empty%
+      \else%
+      {\usebeamerfont{framesubtitle}\usebeamercolor[fg]{framesubtitle}\insertframesubtitle\strut\par}%
+      \fi
+    }%
+    \vskip-1ex%
+    \if@tempswa\else\vskip-.3cm\fi% set inside beamercolorbox... evil here...
+  \end{beamercolorbox}%
+  \vspace{-3ex}
+  {\color{skoltechgreen}
+  \par\noindent\rule{\textwidth}{0.4pt}}%
+}
+\makeatother
+\makeatletter
+% global renewcommand. From https://tex.stackexchange.com/questions/51733/global-renewcommand-equivalent-of-global-def
+\def\gnewcommand{\g@star@or@long\new@command}
+\def\grenewcommand{\g@star@or@long\renew@command}
+\def\g@star@or@long#1{%
+  \@ifstar{\let\l@ngrel@x\global#1}{\def\l@ngrel@x{\long\global}#1}}
+\makeatother
+
+\newcommand{\myfootnote}{}
+\newcommand{\skfootnote}[1]{%
+    \grenewcommand{\myfootnote}{%
+        #1%
+    }%
+}
+
+
+\newlength{\skfootnotelen}%
+\setlength{\skfootnotelen}{12cm}
+
+% add footer with page number and logo.
+\setbeamertemplate{footline}{%
+        %
+        % \show\insertframenumber%
+        \usebeamercolor[fg]{page number in head/foot}%
+        \usebeamerfont{page number in head/foot}%
+        % force LaTeX to think, that the page-block has no horizontal value.
+        % thus we can center the footnote
+        \makebox[0em]{%
+             % move from the border
+            \hspace{30pt}%
+            % remove page number from the first slide
+            \ifthenelse{\equal{\insertframenumber}{1}}{}{\insertframenumber\,/\,\inserttotalframenumber}%
+        }%
+        % center footnote. skip from the page border
+        \hfill%
+        {%
+            \makebox[51em][r]{{%
+                \hfill\hfill%
+                \raisebox{1ex}[0pt][0pt]{
+                \parbox{\skfootnotelen}{%
+                    \begin{flushleft}%
+                       \myfootnote%
+                    \end{flushleft}%
+                }}\hfill%
+            }}%
+        }%
+        \hfill\medskip%
+        \skfootnote{}
+        \ifthenelse{%
+            \equal{\logoname}{nologo}%
+        } {%
+            % if no logo -- pass
+        }
+        {%
+          % if logo exists
+            % force LaTeX to think, the logo starts at -1em and has no size
+            \raisebox{-1em}[0pt][0pt]{%
+                \makebox[0em]{%
+                    \includegraphics[height=0.7cm]{\logoname}%
+                    \hspace{2.0cm}%
+                }%
+            }%
+            % move from the border
+        }%
+ }
+
+\mode<presentation>
+
+\usefonttheme{default}
+\useinnertheme{default}
+\useoutertheme{default}
+
+% \setbeamerfont{author}{size=\large}
+% \setbeamerfont{date}{size=\large}
+% \setbeamerfont{example text}{series=\bfseries}
+% \setbeamerfont{frametitle}{series=\bfseries}
+% \setbeamerfont{framesubtitle}{series=\mdseries,size=\large}
+\setbeamerfont{section}{series=\bfseries}
+\setbeamerfont{title}{series=\bfseries}
+
+\setbeamertemplate{navigation symbols}{}
+
+\mode
+<all>
