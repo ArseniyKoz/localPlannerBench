@@ -1,0 +1,12 @@
+build/
+Open PDF in Firefox.lnk
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.xdv

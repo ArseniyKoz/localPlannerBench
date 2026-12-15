@@ -1,0 +1,157 @@
+% !TeX program = xelatex
+% Template https://github.com/avaniev/skoltech_thesis_presentation_template
+% Revision 199c060c3dc2da186ed5ccb758045396cc886026
+% Planned duration is 11 minutes. The course allows 12 minutes plus 3 for questions.
+% Sources are relative to planning2026_project unless otherwise indicated.
+% Hybrid_MPC_Revised_Proposal.pdf, 10 December 2026, pp. 1–3.
+% ../localPlannerBench (c670835), ../localPlannerBench-input-trial (c633683).
+% Replace each \prompt{...} with the corresponding slide content.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{booktabs}
+% Compatibility with older LaTeX kernels used by some MiKTeX installations.
+\ExplSyntaxOn
+\cs_if_exist:NF \tl_const:Ne { \cs_generate_variant:Nn \tl_const:Nn { Ne } }
+\ExplSyntaxOff
+\usepackage{animate}
+\usepackage{fontspec}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{\setsansfont{DejaVu Sans}}
+\usepackage[logo=sklogo.png]{beamerskoltech}
+\setbeamerfont{title}{size=\LARGE}
+\setbeamerfont{frametitle}{series=\bfseries}
+\setbeamercolor{normal text}{fg=titlegray}
+\title{Selecting Moving Obstacles for Faster\\Model Predictive Control}
+\author{Team members}
+\institute{Skoltech}
+\date{Planning Algorithms in AI and Robotics}
+\newcommand{\prompt}[1]{\large\raggedright #1\par}
+\begin{document}
+
+% 0:15
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% 1:00 — localPlannerBench/guide.md and inputs/nearest_three.py.
+% All figures use development case oncoming-n10-s01 at c670835.
+% The grey segment is a straight line to the goal, not an MPC prediction.
+\begin{frame}{Which obstacles should the robot track?}
+  \begin{columns}[onlytextwidth,c]
+    \begin{column}{.52\textwidth}
+      \includegraphics[width=\linewidth]{figures/problem.pdf}
+    \end{column}
+    \begin{column}{.445\textwidth}
+      \raggedright
+      The robot must reach the goal without hitting any moving disc.
+      \medskip\par
+      Each forecast adds collision constraints to MPC. Dropping a forecast can hide a future crossing.
+      \medskip\par
+      \textbf{Can we cut planning time without reducing the share of safe arrivals?}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% 1:30 — localPlannerBench/examples/point_robot/moving_obstacles/{README.md,study.yaml}.
+% Generated worlds have 100 steps of 0.1 s. The two native examples are separate.
+% Both images show the same region at t=1.9 s. Replay states come from the
+% reference controller in input_study.py, not from an executed MPC solution.
+% Run from localPlannerBench-input-trial, which includes all three methods.
+% python tools/input_bench.py setup
+% python tools/input_bench.py run --candidate inputs/nearest_three.py:prepare --candidate inputs/closest_approach_three.py:prepare --candidate inputs/reach_screen.py:prepare --out results/three-methods
+% python tools/input_bench.py verify results/three-methods --require-full
+\begin{frame}{Two tests in localPlannerBench}
+  \small
+  We test four motion patterns with 1, 4, 10 or 20 discs. We use 32 scenes for development and 128 for testing.
+  \medskip
+  \begin{columns}[onlytextwidth,T]
+    \begin{column}{.48\textwidth}
+      \textbf{Replay measures latency}\par\smallskip
+      \includegraphics[width=\linewidth]{figures/replay.pdf}\par\smallskip
+      \raggedright
+      Each method receives the same recorded states. We time input preparation and the MPC solve together.
+    \end{column}
+    \begin{column}{.48\textwidth}
+      \textbf{Closed-loop runs test navigation}\par\smallskip
+      \includegraphics[width=\linewidth]{figures/loop.pdf}\par\smallskip
+      \raggedright
+      Each method steers the robot. We check for contact with every disc and require the robot to finish within 0.3~m of the goal.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% 1:00 — localPlannerBench/plannerbenchmark/exec/input_ab.py, closed_loop.
+% Full-input acados, 20 intervals. The animation shows the first 5 s of 10 s.
+% The solid line uses executed positions. The dashed path integrates all 20
+% accelerations from the plan returned at this frame.
+\begin{frame}{Baseline MPC uses every obstacle forecast}
+  \begin{columns}[onlytextwidth,c]
+    \begin{column}{.52\textwidth}
+      % The frames are embedded from figures/baseline.pdf.
+
+      \animategraphics[width=\linewidth,autoplay,loop,controls=play,buttonsize=11pt,poster=first]{10}{figures/baseline}{}{}
+    \end{column}
+    \begin{column}{.445\textwidth}
+      \raggedright
+      \textbf{Plan for 2 seconds}\par
+      The baseline feeds all ten forecasts to acados, which computes 20 acceleration commands.
+      \medskip\par
+      \textbf{Execute one step}\par
+      The robot applies the first command for 0.1~s, updates its state and forecasts, then replans.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% 1:00 — localPlannerBench/inputs/nearest_three.py
+\begin{frame}{Method 1. Name}
+
+\end{frame}
+
+% 1:15 — localPlannerBench/inputs/closest_approach_three.py
+\begin{frame}{Method 2. Name}
+
+\end{frame}
+
+% 1:30 — localPlannerBench-input-trial/inputs/reach_screen.py
+% The longer-term corridor is a heuristic, not a safety certificate.
+\begin{frame}{Method 3. Name}
+
+\end{frame}
+
+% 1:30 — Fill from the same verified run, split=test and family=all.
+% For each candidate, report the paired full-input baseline from its own run.
+% Replay: average the per-scene p95 of total_ms, including input preparation.
+% Closed loop: percentage of episodes ending within goal tolerance without contact.
+\begin{frame}{Benchmark results}
+  \centering
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+    \toprule
+    & \multicolumn{2}{c}{\textbf{Replay latency}} &
+      \multicolumn{2}{c}{\textbf{Safe arrivals}} \\
+    & \multicolumn{2}{c}{Mean p95 per scene (ms)} &
+      \multicolumn{2}{c}{Closed-loop runs (\%)} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    \textbf{Selection rule} & All & Selected & All & Selected \\
+    \midrule
+    Nearest obstacles & & & & \\
+    Closest approach & & & & \\
+    Reachability & & & & \\
+    \bottomrule
+  \end{tabular*}
+  \par\medskip
+  {\small Each method runs on the same scenes as its full-input baseline.}
+\end{frame}
+
+% 1:00 — Fill after analyzing the paired results.
+\begin{frame}{Overall findings and limitations}
+  \prompt{Which methods saved time after accounting for selection costs? How did they affect the share of runs that reached the goal safely?}
+  \medskip
+  \prompt{Identify the scenarios where the robot still needed the full forecast.}
+\end{frame}
+
+% 0:00 — Keep the standard Skoltech background and footer.
+\begin{frame}[c]
+  \centering
+  {\fontsize{38}{45}\selectfont\bfseries FIN\par}
+\end{frame}
+
+\end{document}
