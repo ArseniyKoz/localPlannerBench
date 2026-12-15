@@ -1,0 +1,236 @@
+{
+  "manifest_sha256": "18ff6c676c01e0e3ab12c26569cd97ef6a3758afbfc602a618b9113c12cbc49f",
+  "cpu_affinity": [
+    2
+  ],
+  "elapsed_seconds": 105.136950554,
+  "comparisons": {
+    "inputs/adaptive_gating.py:prepare_heuristic": {
+      "A": {
+        "closed_loop": {
+          "scenes": 16,
+          "p50_total_ms": 1.59872509375,
+          "p95_total_ms": 11.267206193749994,
+          "mean_input_ms": 0.046297314374999995,
+          "mean_mpc_obstacles": 8.75,
+          "attempts": 1514,
+          "failed": 1,
+          "deadline_misses": 1,
+          "safe_plans": 1510,
+          "plan_collisions": 3,
+          "safe_goals": 15,
+          "collision_episodes": 0,
+          "eligible_calls": 1114,
+          "full_among_eligible": 1114,
+          "consecutive_calls": 1498,
+          "slot_changes": 0,
+          "mode_changes": 0
+        }
+      },
+      "B": {
+        "closed_loop": {
+          "scenes": 16,
+          "p50_total_ms": 10.635284625,
+          "p95_total_ms": 11.79639963125,
+          "mean_input_ms": 0.11981525374999999,
+          "mean_mpc_obstacles": 2.676875,
+          "attempts": 1501,
+          "failed": 1,
+          "deadline_misses": 1,
+          "safe_plans": 1486,
+          "plan_collisions": 14,
+          "safe_goals": 15,
+          "collision_episodes": 0,
+          "eligible_calls": 1101,
+          "full_among_eligible": 19,
+          "consecutive_calls": 1485,
+          "slot_changes": 82,
+          "mode_changes": 8
+        }
+      }
+    },
+    "methods/adaptive_gating/validate_candidates.py:cutoff_005": {
+      "A": {
+        "closed_loop": {
+          "scenes": 16,
+          "p50_total_ms": 1.6587406875,
+          "p95_total_ms": 11.619460028124989,
+          "mean_input_ms": 0.048651947053571426,
+          "mean_mpc_obstacles": 8.75,
+          "attempts": 1514,
+          "failed": 1,
+          "deadline_misses": 1,
+          "safe_plans": 1510,
+          "plan_collisions": 3,
+          "safe_goals": 15,
+          "collision_episodes": 0,
+          "eligible_calls": 1114,
+          "full_among_eligible": 1114,
+          "consecutive_calls": 1498,
+          "slot_changes": 0,
+          "mode_changes": 0
+        }
+      },
+      "B": {
+        "closed_loop": {
+          "scenes": 16,
+          "p50_total_ms": 11.165590843750001,
+          "p95_total_ms": 20.695777649999997,
+          "mean_input_ms": 0.20015030089285715,
+          "mean_mpc_obstacles": 8.07125,
+          "attempts": 1415,
+          "failed": 2,
+          "deadline_misses": 2,
+          "safe_plans": 1410,
+          "plan_collisions": 3,
+          "safe_goals": 14,
+          "collision_episodes": 0,
+          "eligible_calls": 1015,
+          "full_among_eligible": 776,
+          "consecutive_calls": 1399,
+          "slot_changes": 20,
+          "mode_changes": 13
+        }
+      }
+    },
+    "methods/adaptive_gating/validate_candidates.py:cutoff_010": {
+      "A": {
+        "closed_loop": {
+          "scenes": 16,
+          "p50_total_ms": 1.64069378125,
+          "p95_total_ms": 10.626082087499993,
+          "mean_input_ms": 0.04742595214285714,
+          "mean_mpc_obstacles": 8.75,
+          "attempts": 1514,
+          "failed": 1,
+          "deadline_misses": 1,
+          "safe_plans": 1510,
+          "plan_collisions": 3,
+          "safe_goals": 15,
+          "collision_episodes": 0,
+          "eligible_calls": 1114,
+          "full_among_eligible": 1114,
+          "consecutive_calls": 1498,
+          "slot_changes": 0,
+          "mode_changes": 0
+        }
+      },
+      "B": {
+        "closed_loop": {
+          "scenes": 16,
+          "p50_total_ms": 11.560844,
+          "p95_total_ms": 26.76420094999998,
+          "mean_input_ms": 0.2074076644642857,
+          "mean_mpc_obstacles": 7.42,
+          "attempts": 1329,
+          "failed": 3,
+          "deadline_misses": 3,
+          "safe_plans": 1323,
+          "plan_collisions": 3,
+          "safe_goals": 13,
+          "collision_episodes": 0,
+          "eligible_calls": 929,
+          "full_among_eligible": 583,
+          "consecutive_calls": 1313,
+          "slot_changes": 33,
+          "mode_changes": 20
+        }
+      }
+    },
+    "methods/adaptive_gating/validate_candidates.py:cutoff_025": {
+      "A": {
+        "closed_loop": {
+          "scenes": 16,
+          "p50_total_ms": 1.6544938125,
+          "p95_total_ms": 11.259284899999992,
+          "mean_input_ms": 0.05007794705357142,
+          "mean_mpc_obstacles": 8.75,
+          "attempts": 1514,
+          "failed": 1,
+          "deadline_misses": 1,
+          "safe_plans": 1510,
+          "plan_collisions": 3,
+          "safe_goals": 15,
+          "collision_episodes": 0,
+          "eligible_calls": 1114,
+          "full_among_eligible": 1114,
+          "consecutive_calls": 1498,
+          "slot_changes": 0,
+          "mode_changes": 0
+        }
+      },
+      "B": {
+        "closed_loop": {
+          "scenes": 16,
+          "p50_total_ms": 11.293303281250001,
+          "p95_total_ms": 21.421765084374993,
+          "mean_input_ms": 0.2132330955357143,
+          "mean_mpc_obstacles": 6.598125,
+          "attempts": 1415,
+          "failed": 2,
+          "deadline_misses": 2,
+          "safe_plans": 1410,
+          "plan_collisions": 3,
+          "safe_goals": 14,
+          "collision_episodes": 0,
+          "eligible_calls": 1015,
+          "full_among_eligible": 481,
+          "consecutive_calls": 1399,
+          "slot_changes": 50,
+          "mode_changes": 28
+        }
+      }
+    },
+    "methods/adaptive_gating/validate_candidates.py:cutoff_050": {
+      "A": {
+        "closed_loop": {
+          "scenes": 16,
+          "p50_total_ms": 1.694390625,
+          "p95_total_ms": 11.109674624999991,
+          "mean_input_ms": 0.048835188125,
+          "mean_mpc_obstacles": 8.75,
+          "attempts": 1514,
+          "failed": 1,
+          "deadline_misses": 1,
+          "safe_plans": 1510,
+          "plan_collisions": 3,
+          "safe_goals": 15,
+          "collision_episodes": 0,
+          "eligible_calls": 1114,
+          "full_among_eligible": 1114,
+          "consecutive_calls": 1498,
+          "slot_changes": 0,
+          "mode_changes": 0
+        }
+      },
+      "B": {
+        "closed_loop": {
+          "scenes": 16,
+          "p50_total_ms": 11.868184562499998,
+          "p95_total_ms": 35.51568735937498,
+          "mean_input_ms": 0.2185101925,
+          "mean_mpc_obstacles": 4.862064393939394,
+          "attempts": 1324,
+          "failed": 3,
+          "deadline_misses": 3,
+          "safe_plans": 1309,
+          "plan_collisions": 12,
+          "safe_goals": 13,
+          "collision_episodes": 0,
+          "eligible_calls": 924,
+          "full_among_eligible": 268,
+          "consecutive_calls": 1308,
+          "slot_changes": 69,
+          "mode_changes": 28
+        }
+      }
+    }
+  },
+  "policy": {
+    "threshold": 0.05,
+    "validation_candidate": "methods/adaptive_gating/validate_candidates.py:cutoff_005",
+    "meets_validation_safety": false,
+    "validation_manifest_sha256": "18ff6c676c01e0e3ab12c26569cd97ef6a3758afbfc602a618b9113c12cbc49f",
+    "model_sha256": "f637d44952d68462b575aec096e98ac1e7753676011105791306fb5aa127b285"
+  }
+}

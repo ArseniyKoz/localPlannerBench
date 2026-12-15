@@ -1,0 +1,10 @@
+# Independent generated scenes for the adaptive input gating study.
+native_suite: suite.yaml
+families: [background, crossing, oncoming, oscillating]
+obstacle_counts: [1, 4, 10, 20]
+seeds:
+  test: [10, 11]
+steps: 100
+dt: 0.1
+robot_radius: 0.24
+goal_tolerance: 0.30
