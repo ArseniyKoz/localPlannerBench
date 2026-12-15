@@ -8,6 +8,7 @@
 % Replace each \prompt{...} with the corresponding slide content.
 \documentclass[aspectratio=169,11pt]{beamer}
 \usepackage{booktabs}
+\usepackage{tikz}
 % Compatibility with older LaTeX kernels used by some MiKTeX installations.
 \ExplSyntaxOn
 \cs_if_exist:NF \tl_const:Ne { \cs_generate_variant:Nn \tl_const:Nn { Ne } }
@@ -110,11 +111,8 @@
 
 \end{frame}
 
-% 1:30 — localPlannerBench-input-trial/inputs/reach_screen.py
-% The longer-term corridor is a heuristic, not a safety certificate.
-\begin{frame}{Method 3. Name}
-
-\end{frame}
+% 1:30 — localPlannerBench PR #1, verified development split A/B run.
+\input{reachability}
 
 % 1:30 — Fill from the same verified run, split=test and family=all.
 % For each candidate, report the paired full-input baseline from its own run.

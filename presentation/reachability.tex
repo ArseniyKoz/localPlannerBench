@@ -1,0 +1,66 @@
+% Method slide for the Skoltech Beamer deck. Requires TikZ.
+\begin{frame}{Method 3. Reachability screening}
+  \begin{columns}[onlytextwidth,T]
+    \begin{column}{.48\textwidth}
+      \centering
+      \begin{tikzpicture}[x=29mm,y=2.85mm,font=\scriptsize]
+        \coordinate (axisbase) at (0,-4.65);
+        \colorlet{retained}{skoltechgreen!37!black}
+        \fill[skoltechgreen!24]
+          plot[domain=0:2,samples=40] (\x,{\x*\x}) --
+          plot[domain=2:0,samples=40] (\x,{-\x*\x}) -- cycle;
+        \draw[skoltechgreen!75!black,thin]
+          plot[domain=0:2,samples=40] (\x,{\x*\x});
+        \draw[skoltechgreen!75!black,thin]
+          plot[domain=0:2,samples=40] (\x,{-\x*\x});
+        \draw[titlegray!67,thin,->] (axisbase) -- (2.10,-4.65);
+        \draw[titlegray!67,thin,->] (axisbase) -- (0,5.66);
+        \foreach \t in {0,1,2} {
+          \draw[titlegray!67,thin] (\t,-4.65) -- (\t,-4.87);
+          \node[below] at (\t,-4.87) {\t};
+        }
+        \node[below] at (1,-6.03) {Look-ahead (s)};
+        \node[above right,inner sep=1pt] at (0,5.68) {Lateral position};
+        \draw[titlegray!80,thick,->] (0.02,4.99) -- (2.02,5.21);
+        \node[above,fill=white,inner sep=1pt] at (1.52,5.15) {Drop forecast};
+        \draw[retained,thick,->] (0.02,-3.65) -- (2.02,1.55);
+        \node[above,rotate=14,text=retained] at (0.51,-2.38) {Keep forecast};
+        \node[text=retained,inner sep=1pt] at (1.70,-1.41) {Reachable set};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{.47\textwidth}
+      \small\raggedright
+      \textbf{Bound motion over 2 seconds}\par\smallskip
+      Start from position and velocity. The MPC limits each
+      acceleration component to $[-2,2]\,\mathrm{m/s^2}$.
+      \medskip\par
+      \textbf{Check every forecast interval}\par\smallskip
+      Drop a disc only if its forecast stays clear of the reachable
+      region at every interval, with both radii and a safety margin.
+    \end{column}
+  \end{columns}
+
+  \medskip
+  {\small
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr@{}}
+    \toprule
+    32 development scenes & Full input & Screened input \\
+    \midrule
+    Mean discs per replay call & 8.75 & 6.10 ($-30.3\%$) \\
+    Mean closed-loop p95 (ms) & 7.16 & 15.87 \\
+    Safe arrivals & 28/32 & 26/32 \\
+    \bottomrule
+  \end{tabular*}}
+  \par\smallskip
+  {\scriptsize acados on emulated x86-64 (Apple M4 Pro).
+  \href{https://github.com/ArseniyKoz/localPlannerBench/pull/1}{localPlannerBench PR \#1}.}
+
+  \note{The picture shows one coordinate. The actual check uses a
+  two-dimensional box relative to each disc's forecast chord over each
+  interval. The clearance accounts for chord error and a 0.20 m margin.
+  The screen removed 30.3 percent of replay forecasts. Mean scene replay
+  p95 was 8.32 ms for full input and 8.39 ms for screened input.
+  In closed loop the selected IDs changed at 286 of 2,654 transitions.
+  The benchmark resets the warm start at each change. Four of the six
+  screened solver failures occurred at those transitions.}
+\end{frame}
