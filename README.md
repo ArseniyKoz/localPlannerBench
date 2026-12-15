@@ -3,6 +3,8 @@ Local Motion Planning Benchmark Suite
 
 [Инструкция участнику команды — как добавить метод и отправить его на сравнение](guide.md)
 
+[Multi-Step PPO для acados — алгоритм, результаты и запуск](docs/ppo/README.md)
+
 This repository is meant to allow quick comparison between different
 local motion planning algorithms. Running and postprocessing is
 available and we aim to offer a nice interface to implement a wrapper to

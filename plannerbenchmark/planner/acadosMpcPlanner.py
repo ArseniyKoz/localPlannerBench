@@ -20,6 +20,7 @@ class AcadosMpcConfig(PlannerConfig):
 
     N: int = 20 # horizon length
     n_obs = 5
+    adaptive_ppo: bool = False
 
     # MPC cost terms weights, can be real time param
     w_pos: float = 1.0

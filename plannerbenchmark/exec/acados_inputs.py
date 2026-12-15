@@ -62,7 +62,8 @@ class AcadosBuilds:
 class AcadosInputs:
     baseline = "acados"
 
-    def __init__(self, exp, builds):
+    def __init__(self, exp, builds, policy=None):
+        self.policy = policy
         self.exp, self.builds = exp, builds
         self.config = AcadosMpcConfig(**builds.settings)
         self.reset_for_comparison()
@@ -75,11 +76,20 @@ class AcadosInputs:
         if self.previous_ids != obs.obstacle_ids:
             solver.reset_for_comparison()
         self.previous_ids = obs.obstacle_ids
+        if self.policy is not None:
+            action, plan, diagnostics = self.policy(solver, obs)
+            diagnostics["solver_setup_ms"] = build_ms
+            return action, plan, diagnostics
         action = solver.computeAction(
             obs.position, obs.velocity, stage_parameters=inputs
         )
         return (
             action,
             solver.control_plan(),
-            dict(acados_status=solver.last_status, solver_setup_ms=build_ms),
+            dict(
+                acados_status=solver.last_status,
+                solver_setup_ms=build_ms,
+                sqp=int(solver._acados_ocp_solver.get_stats("sqp_iter")),
+                solve_ms=1000 * float(solver._acados_ocp_solver.get_stats("time_tot")),
+            ),
         )

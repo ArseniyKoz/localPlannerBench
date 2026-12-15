@@ -88,6 +88,12 @@ def create_mpc_solver(pr, exp, build_directory=None):
     ocp.solver_options.qp_solver = 'PARTIAL_CONDENSING_HPIPM'
     ocp.solver_options.qp_solver_iter_max = 100  
 
+    if getattr(pr, "adaptive_ppo", False):
+        if exp.envName() != "point-robot-acc-v0" or pr.N != 20 or exp.dt() != 0.1:
+            raise ValueError("Adaptive PPO requires the point-robot study configuration")
+        ocp.solver_options.nlp_solver_max_iter = 40
+        ocp.solver_options.eval_residual_at_max_iter = True
+
     # code generation options
     workdir = os.path.abspath(build_directory or os.path.dirname(__file__)).replace(os.sep, "/")
     ocp.code_export_directory = f"{workdir}/point_mass_mpc_c_generated_code"

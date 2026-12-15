@@ -52,6 +52,9 @@ FIELDS = (
     "initially_overlapping",
     "outcome",
     "acados_status",
+    "sqp",
+    "solve_ms",
+    "choice",
     "baseline_status",
     "baseline_outcome",
     "conic_U",
@@ -443,12 +446,18 @@ def run_case(
     modes,
     candidate_name=None,
     seen_inputs=None,
+    candidate_planner=None,
 ):
     if seen_inputs is None:
         seen_inputs = {}
     case_seed = int.from_bytes(
         hashlib.sha256(f"{seed}/{name}".encode()).digest()[:8], "big"
     )
+    def select_planner(baseline, arm):
+        if arm == "B" and candidate_planner is not None:
+            return candidate_planner
+        return planners[baseline]
+
     settings = next(iter(planners.values())).config
     scene = Scene(
         exp, settings, config["obstacle_acceleration_bounds_mps2"], steps, case_seed
@@ -470,7 +479,7 @@ def run_case(
                 for arm in order:
                     rows, outcome, goal_error = closed_loop(
                         exp,
-                        planners[baseline],
+                        select_planner(baseline, arm),
                         scene,
                         objective,
                         preparers[arm],
@@ -501,8 +510,8 @@ def run_case(
             obs = scene.observation(k, state[:2], state[2:])
             rng.shuffle(baseline_order)
             for baseline in baseline_order:
-                planner = planners[baseline]
                 for arm in order if k % 2 == 0 else order[::-1]:
+                    planner = select_planner(baseline, arm)
                     planner.reset_for_comparison()
                     row = call(
                         planner,
@@ -517,7 +526,11 @@ def run_case(
                     )
                     replay[baseline][arm].append(row)
                     writer.writerow(dict(row, case=name, candidate=candidate_name))
-                    check_replay_output(row, seen_inputs)
+                    # A different optimizer can produce a different plan for the same input.
+                    if candidate_planner is not None and arm == "B":
+                        check_replay_output(row, seen_inputs.setdefault(candidate_name, {}))
+                    else:
+                        check_replay_output(row, seen_inputs)
         for baseline, arms in replay.items():
             safe_pairs = [
                 (a, b)
@@ -685,6 +698,9 @@ def run_study(args, build):
     candidates = {
         spec: load_preparer(spec) if spec else None for spec in candidate_specs
     }
+    policies = {spec: fn for spec, fn in candidates.items() if hasattr(fn, "acados_policy")}
+    if policies and list(selected) != ["acados"]:
+        raise ValueError("Adaptive PPO requires --baseline acados")
     experiments = {name: Experiment(path) for name, path in paths.items()}
     replay_dir = root / suite["replay_directory"]
     states = {
@@ -815,6 +831,15 @@ def run_study(args, build):
     summaries = []
     builds = AcadosBuilds(build, settings)
     manifest["acados_builds"] = builds.builds
+    if policies:
+        folder = build / "adaptive_ppo"
+        folder.mkdir()
+        policy_builds = AcadosBuilds(folder, dict(settings, adaptive_ppo=True))
+        manifest["policy_builds"] = policy_builds.builds
+        manifest["solver_candidates"] = {
+            spec: dict(method="adaptive_ppo", weights_sha256=file_hash(fn.weights), max_iter=40)
+            for spec, fn in policies.items()
+        }
     try:
         with (args.out / "calls.csv").open("x", encoding="utf-8", newline="") as log:
             writer = csv.DictWriter(log, fieldnames=FIELDS)
@@ -845,6 +870,8 @@ def run_study(args, build):
                         modes,
                         spec,
                         seen_inputs,
+                        candidate_planner=AcadosInputs(exp, policy_builds, policies[spec].acados_policy)
+                        if spec in policies else None,
                     )
                     for row in case_rows:
                         row.update(
