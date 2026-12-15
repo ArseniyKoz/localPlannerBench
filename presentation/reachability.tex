@@ -1,5 +1,5 @@
 % Method slide for the Skoltech Beamer deck. Requires TikZ.
-\begin{frame}{Method 1. Reachability screening}
+\begin{frame}{Method 3. Reachability screening}
   \begin{columns}[onlytextwidth,T]
     \begin{column}{.48\textwidth}
       \centering
@@ -41,11 +41,26 @@
   \end{columns}
 
   \medskip
-  \textbf{Why keep a margin?}\par
-  We expand the reachable region to account for both radii, motion between
-  forecast nodes and an extra 0.20~m buffer.
-  \note{The diagram shows one coordinate. The selector bounds the relative
-  position of the robot and each disc in two dimensions. It accounts for
-  chord error and multiplies the sum of radii by 1.10. Removing a distant
-  disc also changes the cost, so we still check every disc during execution.}
+  {\small
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr@{}}
+    \toprule
+    32 development scenes & Full input & Screened input \\
+    \midrule
+    Mean discs per replay call & 8.75 & 6.10 ($-30.3\%$) \\
+    Mean closed-loop p95 (ms) & 7.16 & 15.87 \\
+    Safe arrivals & 28/32 & 26/32 \\
+    \bottomrule
+  \end{tabular*}}
+  \par\smallskip
+  {\scriptsize acados on emulated x86-64 (Apple M4 Pro).
+  \href{https://github.com/ArseniyKoz/localPlannerBench/pull/1}{localPlannerBench PR \#1}.}
+
+  \note{The picture shows one coordinate. The actual check uses a
+  two-dimensional box relative to each disc's forecast chord over each
+  interval. The clearance accounts for chord error and a 0.20 m margin.
+  The screen removed 30.3 percent of replay forecasts. Mean scene replay
+  p95 was 8.32 ms for full input and 8.39 ms for screened input.
+  In closed loop the selected IDs changed at 286 of 2,654 transitions.
+  The benchmark resets the warm start at each change. Four of the six
+  screened solver failures occurred at those transitions.}
 \end{frame}

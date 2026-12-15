@@ -1,8 +1,11 @@
 % !TeX program = xelatex
 % Template https://github.com/avaniev/skoltech_thesis_presentation_template
 % Revision 199c060c3dc2da186ed5ccb758045396cc886026
-% Planning Algorithms in AI and Robotics. The talk has a 12-minute limit.
-% The benchmark tables use localPlannerBench 02287e0. See docs/team_benchmark.
+% Planned duration is 11 minutes. The course allows 12 minutes plus 3 for questions.
+% Sources are relative to planning2026_project unless otherwise indicated.
+% Hybrid_MPC_Revised_Proposal.pdf, 10 December 2026, pp. 1–3.
+% ../localPlannerBench (c670835), ../localPlannerBench-input-trial (c633683).
+% Replace each \prompt{...} with the corresponding slide content.
 \documentclass[aspectratio=169,11pt]{beamer}
 \usepackage{booktabs}
 \usepackage{tikz}
@@ -17,23 +20,11 @@
 \setbeamerfont{title}{size=\LARGE}
 \setbeamerfont{frametitle}{series=\bfseries}
 \setbeamercolor{normal text}{fg=titlegray}
-\title{Speeding Up Model Predictive Control\\for Obstacle Avoidance}
+\title{Selecting Moving Obstacles for Faster\\Model Predictive Control}
 \author{Team members}
 \institute{Skoltech}
 \date{Planning Algorithms in AI and Robotics}
-% Read rows directly so that booktabs can follow the final row.
-\makeatletter
-\newcommand{\tabinput}[1]{\@@input #1.tex }
-\makeatother
-\newcommand{\best}[1]{\underline{\textbf{#1}}}
-\newcommand{\solverhead}{%
-  \toprule
-  & \multicolumn{2}{c}{\textbf{Mean p95 (ms)}} &
-    \multicolumn{4}{c}{\textbf{Closed-loop episodes (128)}} \\
-  \cmidrule(lr){2-3}\cmidrule(l){4-7}
-  \textbf{Solver} & Replay & Loop & Safe & Contacts & Stops & Misses \\
-  \midrule
-}
+\newcommand{\prompt}[1]{\large\raggedright #1\par}
 \begin{document}
 
 % 0:15
@@ -55,7 +46,7 @@
       \medskip\par
       Each forecast adds collision constraints to MPC. Dropping a forecast can hide a future crossing.
       \medskip\par
-      \textbf{Can we speed up planning by changing the inputs or the solver while preserving safe arrivals?}
+      \textbf{Can we cut planning time without reducing the share of safe arrivals?}
     \end{column}
   \end{columns}
 \end{frame}
@@ -70,7 +61,7 @@
 % python tools/input_bench.py verify results/three-methods --require-full
 \begin{frame}{Two tests in localPlannerBench}
   \small
-  We use 32 development scenes and 128 test scenes with 1, 4, 10 or 20 discs. Each method runs once per test scene on a single logical CPU (Intel Core i5-12500H).
+  We test four motion patterns with 1, 4, 10 or 20 discs. We use 32 scenes for development and 128 for testing.
   \medskip
   \begin{columns}[onlytextwidth,T]
     \begin{column}{.48\textwidth}
@@ -102,7 +93,7 @@
     \begin{column}{.445\textwidth}
       \raggedright
       \textbf{Plan for 2 seconds}\par
-      In this scene, acados uses all ten forecasts to compute 20 acceleration commands.
+      The baseline feeds all ten forecasts to acados, which computes 20 acceleration commands.
       \medskip\par
       \textbf{Execute one step}\par
       The robot applies the first command for 0.1~s, updates its state and forecasts, then replans.
@@ -110,48 +101,32 @@
   \end{columns}
 \end{frame}
 
-% Input methods from PRs #1 and #2. All use the original acados settings.
+% 1:00 — localPlannerBench/inputs/nearest_three.py
+\begin{frame}{Method 1. Name}
+
+\end{frame}
+
+% 1:15 — localPlannerBench/inputs/closest_approach_three.py
+\begin{frame}{Method 2. Name}
+
+\end{frame}
+
+% 1:30 — localPlannerBench PR #1, verified development split A/B run.
 \input{reachability}
 
-% See methods/imitation_learning and methods/adaptive_gating.
-\begin{frame}{Method 2. Learning which obstacles to keep}
-  \begin{columns}[onlytextwidth,T]
-    \begin{column}{.47\textwidth}
-      \raggedright
-      \textbf{Imitation learning}\par\medskip
-      We label a disc as relevant if it comes within 0.6~m of the expert MPC path at a forecast node.
-      \medskip\par
-      A neural network (MLP) scores each disc and keeps those above a threshold.
-    \end{column}
-    \begin{column}{.48\textwidth}
-      \raggedright
-      \textbf{Adaptive gating}\par\medskip
-      The gate chooses between all discs and the three with the smallest predicted clearance.
-      \medskip\par
-      The learned gate estimates the risk of removing discs. The clearance gate keeps all discs if the fourth comes within 0.5~m.
-    \end{column}
-  \end{columns}
-  \medskip\par
-  \small We train both models on 16 scenes and calibrate them on 16 others.
-\end{frame}
-
-% docs/ppo/README.md and inputs/adaptive_ppo.py. All obstacle forecasts stay in MPC.
-\begin{frame}{Method 3. Multi-Step PPO guides the solver}
-  \textbf{Keep every forecast}\par
-  Start from the previous plan shifted by one step. Give the acados solver three sequential quadratic programming (SQP) iterations.
-  \medskip\par
-  \textbf{Intervene if the solver needs more iterations}\par
-  The policy chooses a step size and one of three actions.
-  \smallskip
-  \begin{itemize}
-    \item \textbf{Continue} from the current solution estimate.
-    \item \textbf{Adjust} the acceleration profile at three points.
-    \item \textbf{Reset} the solver and propose a new profile.
-  \end{itemize}
-  \medskip\par
-  {\small The PPO configuration allows 40 iterations in total. The baseline allows 400.}
-\end{frame}
-
+% Read rows directly so that booktabs can follow the final row.
+\makeatletter
+\newcommand{\tabinput}[1]{\@@input #1.tex }
+\makeatother
+\newcommand{\best}[1]{\underline{\textbf{#1}}}
+\newcommand{\solverhead}{%
+  \toprule
+  & \multicolumn{2}{c}{\textbf{Mean p95 (ms)}} &
+    \multicolumn{4}{c}{\textbf{Closed-loop episodes (128)}} \\
+  \cmidrule(lr){2-3}\cmidrule(l){4-7}
+  \textbf{Solver} & Replay & Loop & Safe & Contacts & Stops & Misses \\
+  \midrule
+}
 % Run tools/team_results.py on a verified test run to refresh the two row files.
 \begin{frame}{Input methods with the same acados solver}
   \small
@@ -186,25 +161,16 @@
     \bottomrule
   \end{tabular*}
   \medskip\par
-  \textbf{Five more safe arrivals, one collision}\par
-  Of the eight runs where standard acados stopped, PPO finished five safely. It stopped once, missed the goal once and collided once.
-  \medskip\par
-  \textbf{What changed in this comparison?}\par
-  The PPO version also shifts the previous plan, batches parameter updates and cuts the SQP limit from 400 to 40. The timing includes all three changes.
-  \note{Only the acados run paired with PPO enters this table.
-  Latency is the mean across scenes of the 95th percentile within each scene.}
+  \footnotesize
+  Both solvers receive every forecast. The baseline here is the run paired with PPO.
+  Misses count collision-free runs that ended outside the goal tolerance.
 \end{frame}
 
-\begin{frame}{What improved on the 128 test scenes?}
-  \textbf{The fastest replay method lost 11 safe arrivals}\par
-  Selecting the three nearest discs cut replay p95 from 7.38 to 5.04~ms. In closed loop, it took 5.82~ms at p95 and reached the goal safely in 109 runs instead of 120.
-  \medskip\par
-  \textbf{Full forecasts worked best with the standard solver}\par
-  No input method matched all 120 safe arrivals. The learned gate came closest with 119 and no collisions.
-  \medskip\par
-  \textbf{The PPO configuration cut closed-loop p95 by 47\%}\par
-  Before using PPO, investigate the collision in the oncoming traffic scene with ten discs and test a fallback for close encounters.
-  \note{Use the matched baseline for each change. The nearest-three baseline has loop p95 of 2.77 ms. The mean over all seven baseline runs is 2.79 ms. The PPO collision occurred in oncoming-n10-s02.}
+% 1:00 — Fill after analyzing the paired results.
+\begin{frame}{Overall findings and limitations}
+  \prompt{Which methods saved time after accounting for selection costs? How did they affect the share of runs that reached the goal safely?}
+  \medskip
+  \prompt{Identify the scenarios where the robot still needed the full forecast.}
 \end{frame}
 
 % 0:00 — Keep the standard Skoltech background and footer.
