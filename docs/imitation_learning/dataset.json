@@ -1,0 +1,318 @@
+{
+  "config": {
+    "seed": 42,
+    "suite": "examples/point_robot/moving_obstacles/study.yaml",
+    "train_scene_seed": 0,
+    "validation_scene_seed": 1,
+    "teacher_margin_m": 0.6,
+    "minimum_validation_recall": 0.99,
+    "hidden_sizes": [
+      32,
+      16
+    ],
+    "learning_rate": 0.003,
+    "epochs": 220
+  },
+  "scenes": [
+    {
+      "scene": "background-n01-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 100,
+      "invalid_plan": 0,
+      "failed_statuses": {}
+    },
+    {
+      "scene": "background-n01-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 100,
+      "invalid_plan": 0,
+      "failed_statuses": {}
+    },
+    {
+      "scene": "background-n04-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 100,
+      "invalid_plan": 0,
+      "failed_statuses": {}
+    },
+    {
+      "scene": "background-n04-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 100,
+      "invalid_plan": 0,
+      "failed_statuses": {}
+    },
+    {
+      "scene": "background-n10-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 100,
+      "invalid_plan": 0,
+      "failed_statuses": {}
+    },
+    {
+      "scene": "background-n10-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 100,
+      "invalid_plan": 0,
+      "failed_statuses": {}
+    },
+    {
+      "scene": "background-n20-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 100,
+      "invalid_plan": 0,
+      "failed_statuses": {}
+    },
+    {
+      "scene": "background-n20-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 100,
+      "invalid_plan": 0,
+      "failed_statuses": {}
+    },
+    {
+      "scene": "crossing-n01-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 98,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 2
+      }
+    },
+    {
+      "scene": "crossing-n01-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 99,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 1
+      }
+    },
+    {
+      "scene": "crossing-n04-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 98,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 2
+      }
+    },
+    {
+      "scene": "crossing-n04-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 98,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 2
+      }
+    },
+    {
+      "scene": "crossing-n10-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 96,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 4
+      }
+    },
+    {
+      "scene": "crossing-n10-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 100,
+      "invalid_plan": 0,
+      "failed_statuses": {}
+    },
+    {
+      "scene": "crossing-n20-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 98,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 2
+      }
+    },
+    {
+      "scene": "crossing-n20-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 99,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 1
+      }
+    },
+    {
+      "scene": "oncoming-n01-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 100,
+      "invalid_plan": 0,
+      "failed_statuses": {}
+    },
+    {
+      "scene": "oncoming-n01-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 99,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 1
+      }
+    },
+    {
+      "scene": "oncoming-n04-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 100,
+      "invalid_plan": 0,
+      "failed_statuses": {}
+    },
+    {
+      "scene": "oncoming-n04-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 99,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 1
+      }
+    },
+    {
+      "scene": "oncoming-n10-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 98,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 2
+      }
+    },
+    {
+      "scene": "oncoming-n10-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 99,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 1
+      }
+    },
+    {
+      "scene": "oncoming-n20-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 98,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 2
+      }
+    },
+    {
+      "scene": "oncoming-n20-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 99,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 1
+      }
+    },
+    {
+      "scene": "oscillating-n01-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 99,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 1
+      }
+    },
+    {
+      "scene": "oscillating-n01-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 99,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 1
+      }
+    },
+    {
+      "scene": "oscillating-n04-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 99,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 1
+      }
+    },
+    {
+      "scene": "oscillating-n04-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 94,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 6
+      }
+    },
+    {
+      "scene": "oscillating-n10-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 99,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 1
+      }
+    },
+    {
+      "scene": "oscillating-n10-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 99,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 1
+      }
+    },
+    {
+      "scene": "oscillating-n20-s00",
+      "seed": 0,
+      "observations": 100,
+      "solved": 97,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 3
+      }
+    },
+    {
+      "scene": "oscillating-n20-s01",
+      "seed": 1,
+      "observations": 100,
+      "solved": 98,
+      "invalid_plan": 0,
+      "failed_statuses": {
+        "2": 2
+      }
+    }
+  ],
+  "rows": 27636,
+  "positive_rows": 1922
+}

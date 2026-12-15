@@ -1,0 +1,20 @@
+{
+  "validation": {
+    "identical_replay_outputs": 0,
+    "cases": 16,
+    "calls": 14554,
+    "replay": 0,
+    "executed_steps": 14538,
+    "matched_safe_pairs": 0,
+    "primary_comparisons": 85
+  },
+  "holdout": {
+    "identical_replay_outputs": 13600,
+    "cases": 32,
+    "calls": 36691,
+    "replay": 19200,
+    "executed_steps": 17470,
+    "matched_safe_pairs": 8370,
+    "primary_comparisons": 102
+  }
+}

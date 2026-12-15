@@ -1,0 +1,7 @@
+{
+  "threshold": 0.05,
+  "validation_candidate": "methods/adaptive_gating/validate_candidates.py:cutoff_005",
+  "meets_validation_safety": false,
+  "validation_manifest_sha256": "18ff6c676c01e0e3ab12c26569cd97ef6a3758afbfc602a618b9113c12cbc49f",
+  "model_sha256": "f637d44952d68462b575aec096e98ac1e7753676011105791306fb5aa127b285"
+}

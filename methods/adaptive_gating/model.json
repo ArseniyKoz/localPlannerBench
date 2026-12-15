@@ -1,0 +1,145 @@
+{
+  "features": [
+    "count",
+    "current_clearance",
+    "fourth_clearance",
+    "third_fourth_gap",
+    "close_count",
+    "max_closing_speed",
+    "goal_corridor_count",
+    "ego_speed",
+    "goal_distance"
+  ],
+  "mean": [
+    11.1875,
+    1.7304850693769271,
+    3.431753384252293,
+    0.6927704889945181,
+    0.36328125,
+    0.4892490959422727,
+    0.4638671875,
+    0.564808137298455,
+    1.829907575118204
+  ],
+  "scale": [
+    6.642371093969381,
+    0.7733703725302271,
+    1.7232234041059362,
+    0.8106533999980118,
+    0.9925795854229713,
+    0.5966139586241057,
+    1.4233896760412588,
+    0.52862070929831,
+    2.3040148033332346
+  ],
+  "weights": [
+    0.42017128321275105,
+    -0.3715360400933676,
+    -0.5121958764518237,
+    -0.008278555160665056,
+    0.19314302906441325,
+    -1.045413807469529,
+    0.5358548065320767,
+    1.4647285049488712,
+    -0.5632557127974817
+  ],
+  "intercept": -1.2124533539309774,
+  "positive_weight": 15.516129032258064,
+  "replay_manifest_sha256": "62d793bd96c295fce8ed5d158eaaba42ae2d5b4e7d736de495eed4d811da63c1",
+  "action_delta_mps2": 0.25,
+  "clearance_delta_m": 0.1,
+  "train": {
+    "cases": [
+      "background-n01-s00",
+      "background-n04-s00",
+      "background-n10-s00",
+      "background-n20-s00",
+      "crossing-n01-s00",
+      "crossing-n04-s00",
+      "crossing-n10-s00",
+      "crossing-n20-s00",
+      "oncoming-n01-s00",
+      "oncoming-n04-s00",
+      "oncoming-n10-s00",
+      "oncoming-n20-s00",
+      "oscillating-n01-s00",
+      "oscillating-n04-s00",
+      "oscillating-n10-s00",
+      "oscillating-n20-s00"
+    ],
+    "pairs": 1600,
+    "identical_dimension": 400,
+    "unsafe_full": 176,
+    "rows": 1024,
+    "positive": 62,
+    "cutoffs": {
+      "0.05": {
+        "choose_full": 853,
+        "missed_positive": 0,
+        "unnecessary_full": 791
+      },
+      "0.1": {
+        "choose_full": 753,
+        "missed_positive": 0,
+        "unnecessary_full": 691
+      },
+      "0.25": {
+        "choose_full": 444,
+        "missed_positive": 2,
+        "unnecessary_full": 384
+      },
+      "0.5": {
+        "choose_full": 238,
+        "missed_positive": 12,
+        "unnecessary_full": 188
+      }
+    }
+  },
+  "validation": {
+    "cases": [
+      "background-n01-s01",
+      "background-n04-s01",
+      "background-n10-s01",
+      "background-n20-s01",
+      "crossing-n01-s01",
+      "crossing-n04-s01",
+      "crossing-n10-s01",
+      "crossing-n20-s01",
+      "oncoming-n01-s01",
+      "oncoming-n04-s01",
+      "oncoming-n10-s01",
+      "oncoming-n20-s01",
+      "oscillating-n01-s01",
+      "oscillating-n04-s01",
+      "oscillating-n10-s01",
+      "oscillating-n20-s01"
+    ],
+    "pairs": 1600,
+    "identical_dimension": 400,
+    "unsafe_full": 158,
+    "rows": 1042,
+    "positive": 94,
+    "cutoffs": {
+      "0.05": {
+        "choose_full": 859,
+        "missed_positive": 2,
+        "unnecessary_full": 767
+      },
+      "0.1": {
+        "choose_full": 703,
+        "missed_positive": 3,
+        "unnecessary_full": 612
+      },
+      "0.25": {
+        "choose_full": 526,
+        "missed_positive": 6,
+        "unnecessary_full": 438
+      },
+      "0.5": {
+        "choose_full": 283,
+        "missed_positive": 16,
+        "unnecessary_full": 205
+      }
+    }
+  }
+}
