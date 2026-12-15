@@ -1,0 +1,11 @@
+{
+  "seed": 42,
+  "suite": "examples/point_robot/moving_obstacles/study.yaml",
+  "train_scene_seed": 0,
+  "validation_scene_seed": 1,
+  "teacher_margin_m": 0.6,
+  "minimum_validation_recall": 0.99,
+  "hidden_sizes": [32, 16],
+  "learning_rate": 0.003,
+  "epochs": 220
+}

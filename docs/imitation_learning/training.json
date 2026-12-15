@@ -1,0 +1,74 @@
+{
+  "config": {
+    "seed": 42,
+    "suite": "examples/point_robot/moving_obstacles/study.yaml",
+    "train_scene_seed": 0,
+    "validation_scene_seed": 1,
+    "teacher_margin_m": 0.6,
+    "minimum_validation_recall": 0.99,
+    "hidden_sizes": [
+      32,
+      16
+    ],
+    "learning_rate": 0.003,
+    "epochs": 220
+  },
+  "threshold": 0.022717489670102616,
+  "positive_class_weight": 13.14271047227926,
+  "dataset_sha256": "83c36a84bea9582f9af2719b0a4e6a6a58d9d6adc31e6a2b8718c099f218f2a7",
+  "train": {
+    "scenes": [
+      "background-n01-s00",
+      "background-n04-s00",
+      "background-n10-s00",
+      "background-n20-s00",
+      "crossing-n01-s00",
+      "crossing-n04-s00",
+      "crossing-n10-s00",
+      "crossing-n20-s00",
+      "oncoming-n01-s00",
+      "oncoming-n04-s00",
+      "oncoming-n10-s00",
+      "oncoming-n20-s00",
+      "oscillating-n01-s00",
+      "oscillating-n04-s00",
+      "oscillating-n10-s00",
+      "oscillating-n20-s00"
+    ],
+    "rows": 13775,
+    "positives": 974,
+    "recall": 1.0,
+    "precision": 0.5044018643190057,
+    "false_negatives": 0,
+    "fraction_excluded": 0.8598185117967332,
+    "average_precision": 0.973479742720683
+  },
+  "validation": {
+    "scenes": [
+      "background-n01-s01",
+      "background-n04-s01",
+      "background-n10-s01",
+      "background-n20-s01",
+      "crossing-n01-s01",
+      "crossing-n04-s01",
+      "crossing-n10-s01",
+      "crossing-n20-s01",
+      "oncoming-n01-s01",
+      "oncoming-n04-s01",
+      "oncoming-n10-s01",
+      "oncoming-n20-s01",
+      "oscillating-n01-s01",
+      "oscillating-n04-s01",
+      "oscillating-n10-s01",
+      "oscillating-n20-s01"
+    ],
+    "rows": 13861,
+    "positives": 948,
+    "recall": 0.990506329113924,
+    "precision": 0.4732862903225806,
+    "false_negatives": 9,
+    "fraction_excluded": 0.8568645840848423,
+    "average_precision": 0.9137022906866086
+  },
+  "weights_sha256": "e55b560d6ea8c89f1df07ed782bb6e484ecf09630ebee33f5bdea69d9a9ddaf2"
+}
