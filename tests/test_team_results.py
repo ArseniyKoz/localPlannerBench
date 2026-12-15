@@ -2,6 +2,9 @@
 
 import csv
 
+import pytest
+from tools import team_results
+
 from tools.team_results import FIELDS, INPUTS, PPO, export, format_rows
 
 
@@ -27,9 +30,20 @@ def test_ppo_has_its_own_reference(tmp_path):
     export(results, tmp_path)
     inputs = (tmp_path / "input_rows.tex").read_text()
     solver = (tmp_path / "solver_rows.tex").read_text()
-    assert inputs.startswith(r"Full forecasts & 8.75 & \best{4.00}")
+    assert inputs.startswith(r"Full forecasts & 8.75 & \best{3.00}")
     assert "PPO" not in inputs
-    assert solver.startswith("Standard acados & 8.00")
+    assert "Reachability v1" in inputs and "Reachability v2" in inputs
+    assert len(inputs.splitlines()) == 6
+    assert solver.startswith("Standard acados & 6.00")
     assert r"Multi-Step PPO & \best{5.00}" in solver
     with (tmp_path / "paired.csv").open(newline="") as f:
-        assert len(list(csv.DictReader(f))) == 16
+        assert len(list(csv.DictReader(f))) == 12
+
+
+def test_separate_v2_run_must_use_same_scenes(monkeypatch):
+    def fake_groups(run, candidates):
+        return {"cases": {run: {}}}, {}
+
+    monkeypatch.setattr(team_results, "read_groups", fake_groups)
+    with pytest.raises(ValueError, match="differs in cases"):
+        team_results.aggregate("original", "different")

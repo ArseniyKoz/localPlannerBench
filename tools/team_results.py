@@ -8,11 +8,10 @@ from pathlib import Path
 from statistics import mean
 
 
+V2 = "inputs/reach_screen.py:prepare"
 INPUTS = {
-    "inputs/nearest_three.py:prepare": "Nearest three",
-    "inputs/closest_approach_three.py:prepare": "Closest approach",
-    "inputs/hold_positions.py:prepare": "Frozen positions",
-    "inputs/reachability_selector.py:prepare": "Reachability",
+    "inputs/reachability_selector.py:prepare": "Reachability v1",
+    V2: "Reachability v2",
     "inputs/imitation_learning.py:prepare": "Imitation MLP",
     "inputs/adaptive_gating.py:prepare_heuristic": "Clearance gate",
     "inputs/adaptive_gating.py:prepare": "Learned gate",
@@ -21,32 +20,60 @@ PPO = "inputs/adaptive_ppo.py:prepare"
 FIELDS = ("replay_p95_ms", "loop_p95_ms", "safe", "contacts", "solver_stops", "misses")
 
 
-def aggregate(run):
+def read_groups(run, candidates):
     manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
-    cases = set(manifest["cases"])
     if not (
         manifest["state"] == "complete"
         and manifest["split"] == "test"
-        and len(cases) == 128
+        and len(manifest["cases"]) == 128
         and not manifest["prefix_steps"]
         and manifest["repeats"] == 1
         and manifest["baselines"] == ["acados"]
-        and set(manifest["candidates"]) == set(INPUTS) | {PPO}
-        and set(manifest["solver_candidates"]) == {PPO}
+        and candidates <= set(manifest["candidates"])
+        and (
+            PPO not in candidates or set(manifest.get("solver_candidates", {})) == {PPO}
+        )
     ):
         raise ValueError(
-            "Expected the complete paired team test run, including the PPO hook"
+            f"Expected a complete paired test run for {sorted(candidates)}"
         )
 
     groups = defaultdict(list)
     with (run / "summary.csv").open(encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f):
+            if row["candidate"] not in candidates:
+                continue
             if any(
                 int(row[k]) for k in ("input_errors", "solver_errors", "invalid_plans")
             ):
                 raise ValueError(f"Unexpected integration error in {row['case']}")
             groups[row["candidate"], row["arm"], row["mode"]].append(row)
 
+    return manifest, groups
+
+
+def aggregate(run, v2_run=None):
+    candidates = set(INPUTS) | {PPO}
+    if v2_run is not None:
+        candidates.remove(V2)
+    manifest, groups = read_groups(run, candidates)
+    if v2_run is not None:
+        extra, additional = read_groups(v2_run, {V2})
+        for key in (
+            "cases",
+            "planner_sha256",
+            "acados_revision",
+            "cpu",
+            "cpu_affinity",
+            "threads",
+            "packages",
+            "seed",
+        ):
+            if manifest[key] != extra[key]:
+                raise ValueError(f"Reachability v2 run differs in {key}")
+        groups.update(additional)
+
+    cases = set(manifest["cases"])
     results = {}
     baseline = None
     for candidate in [*INPUTS, PPO]:
@@ -114,7 +141,7 @@ def export(results, out):
         writer.writerow(["candidate", "arm", *next(iter(results.values()))])
         for (candidate, arm), row in results.items():
             writer.writerow([candidate, arm, *row.values()])
-    # Average the seven paired baseline timings. Outcomes match scene by scene.
+    # Average the paired baseline timings for the displayed selectors. Outcomes match scene by scene.
     input_fields = ("replay_discs", *FIELDS[:-1])
     reference = {k: mean(results[c, "A"][k] for c in INPUTS) for k in input_fields}
     inputs = {"Full forecasts": reference}
@@ -135,5 +162,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument(
+        "--v2-run",
+        type=Path,
+        help="Use a separate verified v2 run with matching scenes and settings",
+    )
     args = parser.parse_args()
-    export(aggregate(args.run), args.out)
+    export(aggregate(args.run, args.v2_run), args.out)

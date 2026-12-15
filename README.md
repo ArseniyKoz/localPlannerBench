@@ -3,7 +3,7 @@ Local Motion Planning Benchmark Suite
 
 [Инструкция участнику команды — как добавить метод и отправить его на сравнение](guide.md)
 
-[Сравнение восьми методов на 128 сценах](docs/team_benchmark/README.md) · [Презентация PDF](presentation/main.pdf)
+[Сравнение шести методов на 128 сценах](docs/team_benchmark/README.md) · [Презентация PDF](presentation/main.pdf)
 
 [Multi-Step PPO для acados — алгоритм, результаты и запуск](docs/ppo/README.md)
 

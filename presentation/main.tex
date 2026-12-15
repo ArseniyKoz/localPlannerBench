@@ -144,11 +144,12 @@
   \end{tabular*}
   \smallskip\par
   {\footnotesize
-  Discs are the replay average. We average p95 across scenes and seven paired runs for the baseline. Contacts and solver stops can overlap.
+  Reachability v2 uses a goal-directed corridor after 0.6~s. In its separate run, the full-input baseline took 6.34~ms in replay and 2.04~ms in closed loop (p95).\par\smallskip
+  The first row averages five paired baselines. Discs are the replay average. Both v2 contacts occurred in runs that later stopped.
   \par}
   \note{We measure input preparation and the entire controller call, excluding
   one-time model builds. Contact counts include any episode with a collision,
-  even if the solver subsequently stops. Nearest three ranks by current distance. Closest approach ranks by predicted clearance at constant robot velocity. Frozen positions holds every disc at its current location. Underlines mark the best values, including ties.}
+  even if the solver subsequently stops. The benchmark runs each method against a full-input baseline. Only the v2 pair was measured separately. Underlines mark the best values, including ties.}
 \end{frame}
 
 \begin{frame}{Solver comparison with all forecasts}
