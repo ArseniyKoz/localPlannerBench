@@ -4,3 +4,4 @@ examples/point_robot/moving_obstacles/oscillating.yaml text eol=lf -whitespace
 examples/point_robot/moving_obstacles/study.yaml text eol=lf
 inputs/nearest_three.py text eol=lf
 inputs/closest_approach_three.py text eol=lf
+inputs/reach_screen.py text eol=lf
