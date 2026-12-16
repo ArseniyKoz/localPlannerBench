@@ -9,6 +9,7 @@
 \documentclass[aspectratio=169,11pt]{beamer}
 \usepackage{booktabs}
 \usepackage{tikz}
+\usetikzlibrary{shapes.geometric}
 % Compatibility with older LaTeX kernels used by some MiKTeX installations.
 \ExplSyntaxOn
 \cs_if_exist:NF \tl_const:Ne { \cs_generate_variant:Nn \tl_const:Nn { Ne } }
@@ -36,7 +37,7 @@
 \end{frame}
 
 % 1:00 — localPlannerBench/guide.md and inputs/nearest_three.py.
-% All figures use development case oncoming-n10-s01 at c670835.
+% The figures in the opening slides use development case oncoming-n10-s01 at c670835.
 % The grey segment is a straight line to the goal, not an MPC prediction.
 \begin{frame}{Which obstacles should the robot track and how to optimize planner?}
   \begin{columns}[onlytextwidth,c]
@@ -105,10 +106,10 @@
 
 \end{frame}
 
-% 1:15 — localPlannerBench/inputs/closest_approach_three.py
-\begin{frame}{Method 2. Name}
-
-\end{frame}
+% Ivan Pavlov's GRPO-Guided SQP chapter, adapted from cdd6a19.
+\begingroup
+\input{grpo}
+\endgroup
 
 % 1:30 — localPlannerBench PR #1, verified development split A/B run.
 \input{reachability}
@@ -118,7 +119,7 @@
 \newcommand{\tabinput}[1]{\@@input #1.tex }
 \makeatother
 \newcommand{\best}[1]{\underline{\textbf{#1}}}
-% The input comparison uses input_rows.tex. See docs/reach_ppo for the solver runs.
+% The input comparison uses input_rows.tex. See docs/grpo for the solver runs.
 \begin{frame}{Input methods with the same planner}
   \small
   \setlength{\tabcolsep}{3pt}
@@ -152,39 +153,33 @@
   \note{The first row averages the four paired full-input baselines. Each scene contributes one p95 per mode. Contact checks cover all obstacles. A single episode may include a collision followed by a solver failure. Bold underlined values mark the best results, including ties.}
 \end{frame}
 
-% 128 test scenes. Standard acados and the screened policy ran together.
-\begin{frame}{Reachability with Multi-Step PPO}
+% Both configurations were timed on the same machine and the same 128 scenes.
+\begin{frame}{GRPO-Guided SQP and reachability screening}
   \small
   \setlength{\tabcolsep}{2pt}
   \renewcommand{\arraystretch}{1.12}
   \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
     \toprule
-    \textbf{Metric} & \textbf{Standard acados} & \textbf{Multi-Step PPO} & \textbf{Reachability + PPO} \\
+    \textbf{Metric} & \textbf{Standard acados} & \textbf{GRPO-Guided SQP} & \textbf{Reachability + GRPO} \\
     \midrule
-    Mean discs in replay & 8.75 & 8.75 & \best{6.02} \\
-    Replay p95 (ms) & 6.72 & 5.98 & \best{5.97} \\
-    Closed-loop p95 (ms) & 2.46 & \best{1.31} & 1.53 \\
-    \midrule
-    Safe arrivals & 120 & 125 & \best{128} \\
-    Runs with collisions & \best{0} & 1 & \best{0} \\
-    Solver failures & 8 & 1 & \best{0} \\
-    Missed goals & \best{0} & 1 & \best{0} \\
-    \midrule
-    Success rate & 93.75\% & 97.66\% & \best{100.00\%} \\
+    \tabinput{solver_rows}
     \bottomrule
   \end{tabular*}
   \smallskip\par
-  \note{Reachability selects obstacle forecasts before running Multi-Step PPO. Standard acados and full-input PPO use every forecast.}
+  {\footnotesize We timed all methods on the same 128 scenes used to select the GRPO weights. Each p95 is an average across scenes. The baseline averages two paired runs.\par}
+  \note{The two GRPO configurations share weights, a shifted initial plan, batched parameter updates and a 40-iteration limit. Standard acados allows 400 iterations. Every trajectory is checked against all obstacles.}
 \end{frame}
 
-% 1:00 — Results from the two preceding tables on the 128 test scenes.
+% 1:00 - Paired measurements on the 128 benchmark scenes.
 \begin{frame}{Key findings}
   \begin{itemize}
     \setlength{\itemsep}{0.75em}
-    \item \textbf{Reachability + PPO reached the goal safely in all 128 runs.}
-      The standard planner reached the goal safely in 120 runs and stopped in the other eight.
-    \item \textbf{Closed-loop p95 fell by 38\%, from 2.46 to 1.53~ms.}
-      In replay, the combined method tracked 6.02 discs on average, down from 8.75.
+    \item \textbf{GRPO-Guided SQP reached the goal safely in all 128 runs.}
+      Standard acados completed 120 runs safely and stopped in eight.
+    \item \textbf{Full-input GRPO cut closed-loop p95 by 44\%.}
+      It took 2.21~ms versus 3.98~ms for standard acados.
+    \item \textbf{Reachability reduced the input but slowed closed-loop planning.}
+      GRPO tracked 6.02 discs on average instead of 8.75 in replay. Closed-loop p95 rose to 3.29~ms and the solver stopped once.
     \item \textbf{Filtering alone did not meet our goal.}
       With the standard planner, all four filters increased closed-loop p95 and reduced the number of safe arrivals.
   \end{itemize}

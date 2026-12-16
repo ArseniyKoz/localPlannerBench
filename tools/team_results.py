@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import hashlib
 import json
 from collections import defaultdict
 from pathlib import Path
@@ -17,7 +18,24 @@ INPUTS = {
     "inputs/adaptive_gating.py:prepare": "Learned gate",
 }
 GRPO = "inputs/grpo_guided_sqp.py:prepare"
+REACH_GRPO = "inputs/reachability_grpo.py:prepare"
+SOLVERS = (GRPO, REACH_GRPO)
 FIELDS = ("replay_p95_ms", "loop_p95_ms", "safe", "contacts", "solver_stops", "misses")
+
+
+def validate_policies(manifest, candidates):
+    if not candidates.intersection(SOLVERS):
+        return
+    weights = Path(__file__).resolve().parents[1] / "inputs/grpo_guided_sqp.npz"
+    digest = hashlib.sha256(weights.read_bytes()).hexdigest()
+    for name in candidates.intersection(SOLVERS):
+        policy = manifest.get("solver_candidates", {}).get(name, {})
+        if (
+            policy.get("method") != "grpo_guided_sqp"
+            or policy.get("weights_sha256") != digest
+            or policy.get("max_iter") != 40
+        ):
+            raise ValueError(f"Unverified GRPO policy for {name}")
 
 
 def read_groups(run, candidates):
@@ -30,14 +48,12 @@ def read_groups(run, candidates):
         and manifest["repeats"] == 1
         and manifest["baselines"] == ["acados"]
         and candidates <= set(manifest["candidates"])
-        and (
-            GRPO not in candidates or set(manifest.get("solver_candidates", {})) == {GRPO}
-        )
     ):
         raise ValueError(
             f"Expected a complete paired test run for {sorted(candidates)}"
         )
 
+    validate_policies(manifest, candidates)
     groups = defaultdict(list)
     with (run / "summary.csv").open(encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f):
@@ -52,13 +68,20 @@ def read_groups(run, candidates):
     return manifest, groups
 
 
-def aggregate(run, v2_run=None):
-    candidates = set(INPUTS) | {GRPO}
+def aggregate(run, v2_run=None, solver_run=None):
+    candidates = set(INPUTS)
+    if solver_run is None:
+        candidates.update(SOLVERS)
     if v2_run is not None:
         candidates.remove(V2)
     manifest, groups = read_groups(run, candidates)
-    if v2_run is not None:
-        extra, additional = read_groups(v2_run, {V2})
+    for folder, methods, label in (
+        (v2_run, {V2}, "Reachability v2"),
+        (solver_run, set(SOLVERS), "GRPO"),
+    ):
+        if folder is None:
+            continue
+        extra, additional = read_groups(folder, methods)
         for key in (
             "cases",
             "planner_sha256",
@@ -70,13 +93,17 @@ def aggregate(run, v2_run=None):
             "seed",
         ):
             if manifest[key] != extra[key]:
-                raise ValueError(f"Reachability v2 run differs in {key}")
+                raise ValueError(f"{label} run differs in {key}")
         groups.update(additional)
 
+    return summarize(manifest, groups, [*INPUTS, *SOLVERS])
+
+
+def summarize(manifest, groups, candidates):
     cases = set(manifest["cases"])
     results = {}
     baseline = None
-    for candidate in [*INPUTS, GRPO]:
+    for candidate in candidates:
         for arm in ("A", "B"):
             replay, loop = [
                 groups[candidate, arm, m] for m in ("replay", "closed_loop")
@@ -141,23 +168,61 @@ def export(results, out):
         writer.writerow(["candidate", "arm", *next(iter(results.values()))])
         for (candidate, arm), row in results.items():
             writer.writerow([candidate, arm, *row.values()])
-    # Average the paired baseline timings for the displayed selectors. Outcomes match scene by scene.
+    if all((c, "B") in results for c in INPUTS):
+        export_inputs(results, out)
+    export_solvers(results, out)
+
+
+def export_inputs(results, out):
+    # Average the paired baseline timings for the displayed selectors.
     input_fields = ("replay_discs", *FIELDS[:-1])
     displayed = {c: name for c, name in INPUTS.items() if c != V2}
     displayed["inputs/reachability_selector.py:prepare"] = "Reachability"
     reference = {k: mean(results[c, "A"][k] for c in displayed) for k in input_fields}
     inputs = {"Full forecasts": reference}
     inputs.update({label: results[c, "B"] for c, label in displayed.items()})
-    solvers = {
-        "Standard acados": results[GRPO, "A"],
-        "GRPO-Guided SQP": results[GRPO, "B"],
+    (out / "input_rows.tex").write_text(
+        "\n".join(format_rows(inputs, input_fields)) + "\n", encoding="utf-8"
+    )
+
+
+def export_solvers(results, out):
+    solver_fields = ("replay_discs", *FIELDS)
+    solver_baseline = {
+        k: mean(results[c, "A"][k] for c in SOLVERS) for k in solver_fields
     }
-    for filename, rows, fields in (
-        ("input_rows", inputs, input_fields),
-        ("solver_rows", solvers, FIELDS),
+    solver_rows = [solver_baseline, results[GRPO, "B"], results[REACH_GRPO, "B"]]
+    (out / "solver_rows.tex").write_text(
+        "\n".join(solver_table(solver_rows)) + "\n", encoding="utf-8"
+    )
+
+
+def solver_table(rows):
+    """Render one metric per row. Ties at the displayed precision share emphasis."""
+    for key, label in (
+        ("replay_discs", "Mean discs in replay"),
+        ("replay_p95_ms", "Replay p95 (ms)"),
+        ("loop_p95_ms", "Closed-loop p95 (ms)"),
+        ("safe", "Safe arrivals"),
+        ("contacts", "Runs with collisions"),
+        ("solver_stops", "Solver failures"),
+        ("misses", "Missed goals"),
+        ("rate", "Success rate"),
     ):
-        content = "\n".join(format_rows(rows, fields)) + "\n"
-        (out / (filename + ".tex")).write_text(content, encoding="utf-8")
+        if key in ("safe", "rate"):
+            yield r"\midrule"
+        if key == "rate":
+            values = [f"{100 * row['safe'] / 128:.2f}" for row in rows]
+        elif key.endswith("_ms") or key == "replay_discs":
+            values = [f"{row[key]:.2f}" for row in rows]
+        else:
+            values = [str(int(row[key])) for row in rows]
+        best = (max if key in ("safe", "rate") else min)(values, key=float)
+        cells = []
+        for value in values:
+            text = value + (r"\%" if key == "rate" else "")
+            cells.append(r"\best{" + text + "}" if value == best else text)
+        yield " & ".join([label, *cells]) + r" \\"
 
 
 if __name__ == "__main__":
@@ -169,5 +234,21 @@ if __name__ == "__main__":
         type=Path,
         help="Use a separate verified v2 run with matching scenes and settings",
     )
+    parser.add_argument(
+        "--solver-run",
+        type=Path,
+        help="Paired test run with full-input and reachability GRPO",
+    )
+    parser.add_argument(
+        "--solvers-only",
+        action="store_true",
+        help="Export the GRPO table without an input-selection run",
+    )
     args = parser.parse_args()
-    export(aggregate(args.run, args.v2_run), args.out)
+    if args.solvers_only:
+        if args.solver_run or args.v2_run:
+            parser.error("--solvers-only takes just the paired GRPO run")
+        manifest, groups = read_groups(args.run, set(SOLVERS))
+        export(summarize(manifest, groups, SOLVERS), args.out)
+    else:
+        export(aggregate(args.run, args.v2_run, args.solver_run), args.out)

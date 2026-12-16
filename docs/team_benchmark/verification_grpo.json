@@ -1,0 +1,9 @@
+{
+  "identical_replay_outputs": 12800,
+  "cases": 128,
+  "calls": 101317,
+  "replay": 51200,
+  "executed_steps": 50100,
+  "matched_safe_pairs": 22473,
+  "primary_comparisons": 68
+}
