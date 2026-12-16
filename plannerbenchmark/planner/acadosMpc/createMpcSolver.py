@@ -88,9 +88,9 @@ def create_mpc_solver(pr, exp, build_directory=None):
     ocp.solver_options.qp_solver = 'PARTIAL_CONDENSING_HPIPM'
     ocp.solver_options.qp_solver_iter_max = 100  
 
-    if getattr(pr, "adaptive_ppo", False):
+    if getattr(pr, "grpo_guided_sqp", False):
         if exp.envName() != "point-robot-acc-v0" or pr.N != 20 or exp.dt() != 0.1:
-            raise ValueError("Adaptive PPO requires the point-robot study configuration")
+            raise ValueError("GRPO-Guided SQP requires the point-robot study configuration")
         ocp.solver_options.nlp_solver_max_iter = 40
         ocp.solver_options.eval_residual_at_max_iter = True
 
@@ -107,4 +107,3 @@ def create_mpc_solver(pr, exp, build_directory=None):
         builder.generator = os.environ.get("CMAKE_GENERATOR", "Visual Studio 17 2022")
         kwargs["cmake_builder"] = builder
     return AcadosOcpSolver(acados_ocp=ocp, json_file=f"{workdir}/point_mass_acados_ocp.json", **kwargs), extract_params
-

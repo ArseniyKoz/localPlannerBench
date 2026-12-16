@@ -1,6 +1,7 @@
 """Share native solver builds across cases while isolating optimizer state between arms."""
 
 from copy import copy
+from dataclasses import replace
 from pathlib import Path
 from time import perf_counter_ns
 
@@ -77,7 +78,9 @@ class AcadosInputs:
             solver.reset_for_comparison()
         self.previous_ids = obs.obstacle_ids
         if self.policy is not None:
-            action, plan, diagnostics = self.policy(solver, obs)
+            # The IDs already refer to the selected slots. Use the matching
+            # forecast columns for both the policy features and the solver.
+            action, plan, diagnostics = self.policy(solver, replace(obs, parameters=inputs))
             diagnostics["solver_setup_ms"] = build_ms
             return action, plan, diagnostics
         action = solver.computeAction(

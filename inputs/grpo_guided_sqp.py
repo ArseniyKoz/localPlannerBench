@@ -1,4 +1,4 @@
-"""Multi-Step PPO (seed 42) for the fork's acados candidate hook."""
+"""GRPO-Guided SQP (seed 42, 6000 training scenes) for the fork's acados candidate hook."""
 
 from pathlib import Path
 import numpy as np
@@ -175,10 +175,15 @@ def solve(s, obs):
     label = ""
     if st == 2:
         assert it == 3
-        x, u = state(q, obs, prev)
-        mode, a, z = choose(ACTOR, x)
-        label = MODES[mode] + "@" + str(ALPHAS[a])
-        st, k, t = finish(q, obs, u, mode, a, z)
+        if obs.obstacle_ids:
+            x, u = state(q, obs, prev)
+            mode, a, z = choose(ACTOR, x)
+            label = MODES[mode] + "@" + str(ALPHAS[a])
+            st, k, t = finish(q, obs, u, mode, a, z)
+        else:
+            # Empty reachability selections have no nearest-disc features.
+            # Continue the current iterate within the same 40-iteration budget.
+            st, k, t = step(q, 37, 1.0)
         it += k
         ms += t
     s.last_status = st

@@ -20,7 +20,7 @@ class AcadosMpcConfig(PlannerConfig):
 
     N: int = 20 # horizon length
     n_obs = 5
-    adaptive_ppo: bool = False
+    grpo_guided_sqp: bool = False
 
     # MPC cost terms weights, can be real time param
     w_pos: float = 1.0
@@ -146,6 +146,3 @@ class AcadosMpcPlanner(Planner):
 
         logging.debug(f"ACTION {robot_control_current}")
         return np.array(robot_control_current)
-
-
-

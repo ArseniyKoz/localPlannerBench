@@ -5,7 +5,7 @@ Local Motion Planning Benchmark Suite
 
 [Сравнение шести методов на 128 сценах](docs/team_benchmark/README.md) · [Презентация PDF](presentation/main.pdf)
 
-[Multi-Step PPO для acados — алгоритм, результаты и запуск](docs/ppo/README.md)
+[GRPO-Guided SQP для acados — алгоритм, результаты и запуск](docs/grpo/README.md)
 
 This repository is meant to allow quick comparison between different
 local motion planning algorithms. Running and postprocessing is
@@ -203,5 +203,3 @@ post_process --exp results --latest -k time2Goal pathLength --plot
 ```
 
 ![Example trajectory](docs/source/img/trajectory_panda_acados_mpc.png)
-
-

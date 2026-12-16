@@ -16,7 +16,7 @@ INPUTS = {
     "inputs/adaptive_gating.py:prepare_heuristic": "Clearance gate",
     "inputs/adaptive_gating.py:prepare": "Learned gate",
 }
-PPO = "inputs/adaptive_ppo.py:prepare"
+GRPO = "inputs/grpo_guided_sqp.py:prepare"
 FIELDS = ("replay_p95_ms", "loop_p95_ms", "safe", "contacts", "solver_stops", "misses")
 
 
@@ -31,7 +31,7 @@ def read_groups(run, candidates):
         and manifest["baselines"] == ["acados"]
         and candidates <= set(manifest["candidates"])
         and (
-            PPO not in candidates or set(manifest.get("solver_candidates", {})) == {PPO}
+            GRPO not in candidates or set(manifest.get("solver_candidates", {})) == {GRPO}
         )
     ):
         raise ValueError(
@@ -53,7 +53,7 @@ def read_groups(run, candidates):
 
 
 def aggregate(run, v2_run=None):
-    candidates = set(INPUTS) | {PPO}
+    candidates = set(INPUTS) | {GRPO}
     if v2_run is not None:
         candidates.remove(V2)
     manifest, groups = read_groups(run, candidates)
@@ -76,7 +76,7 @@ def aggregate(run, v2_run=None):
     cases = set(manifest["cases"])
     results = {}
     baseline = None
-    for candidate in [*INPUTS, PPO]:
+    for candidate in [*INPUTS, GRPO]:
         for arm in ("A", "B"):
             replay, loop = [
                 groups[candidate, arm, m] for m in ("replay", "closed_loop")
@@ -143,12 +143,14 @@ def export(results, out):
             writer.writerow([candidate, arm, *row.values()])
     # Average the paired baseline timings for the displayed selectors. Outcomes match scene by scene.
     input_fields = ("replay_discs", *FIELDS[:-1])
-    reference = {k: mean(results[c, "A"][k] for c in INPUTS) for k in input_fields}
+    displayed = {c: name for c, name in INPUTS.items() if c != V2}
+    displayed["inputs/reachability_selector.py:prepare"] = "Reachability"
+    reference = {k: mean(results[c, "A"][k] for c in displayed) for k in input_fields}
     inputs = {"Full forecasts": reference}
-    inputs.update({label: results[c, "B"] for c, label in INPUTS.items()})
+    inputs.update({label: results[c, "B"] for c, label in displayed.items()})
     solvers = {
-        "Standard acados": results[PPO, "A"],
-        "Multi-Step PPO": results[PPO, "B"],
+        "Standard acados": results[GRPO, "A"],
+        "GRPO-Guided SQP": results[GRPO, "B"],
     }
     for filename, rows, fields in (
         ("input_rows", inputs, input_fields),

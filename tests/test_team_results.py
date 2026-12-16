@@ -5,7 +5,7 @@ import csv
 import pytest
 from tools import team_results
 
-from tools.team_results import FIELDS, INPUTS, PPO, export, format_rows
+from tools.team_results import FIELDS, INPUTS, GRPO, export, format_rows
 
 
 def test_minimum_latency_maximum_success_and_shared_best():
@@ -18,9 +18,9 @@ def test_minimum_latency_maximum_success_and_shared_best():
     assert b == r"B & \best{1.22} & \best{2.10} & 120 & \best{0} & 5 & 3 \\"
 
 
-def test_ppo_has_its_own_reference(tmp_path):
+def test_grpo_has_its_own_reference(tmp_path):
     results = {}
-    for index, name in enumerate([*INPUTS, PPO], 1):
+    for index, name in enumerate([*INPUTS, GRPO], 1):
         for arm in "AB":
             latency = index if arm == "A" else 5
             results[name, arm] = dict(
@@ -30,12 +30,12 @@ def test_ppo_has_its_own_reference(tmp_path):
     export(results, tmp_path)
     inputs = (tmp_path / "input_rows.tex").read_text()
     solver = (tmp_path / "solver_rows.tex").read_text()
-    assert inputs.startswith(r"Full forecasts & 8.75 & \best{3.00}")
-    assert "PPO" not in inputs
-    assert "Reachability v1" in inputs and "Reachability v2" in inputs
-    assert len(inputs.splitlines()) == 6
+    assert inputs.startswith(r"Full forecasts & 8.75 & \best{3.25}")
+    assert "GRPO" not in inputs
+    assert "Reachability & " in inputs and "Reachability v" not in inputs
+    assert len(inputs.splitlines()) == 5
     assert solver.startswith("Standard acados & 6.00")
-    assert r"Multi-Step PPO & \best{5.00}" in solver
+    assert r"GRPO-Guided SQP & \best{5.00}" in solver
     with (tmp_path / "paired.csv").open(newline="") as f:
         assert len(list(csv.DictReader(f))) == 12
 

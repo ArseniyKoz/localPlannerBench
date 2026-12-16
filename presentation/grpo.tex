@@ -1,0 +1,178 @@
+\definecolor{sea}{HTML}{007B68}
+\definecolor{navy}{HTML}{08629B}
+\definecolor{amber}{HTML}{CB540C}
+\definecolor{brick}{HTML}{B83C39}
+\definecolor{slate}{HTML}{627383}
+\newcommand{\grpoclip}[2]{\ifdefined\grpostatic
+\includegraphics[page=#2,width=\linewidth]{figures/grpo-#1.pdf}%
+\else\animategraphics[width=\linewidth,autoplay,loop,poster=last]{10}{figures/grpo-#1}{}{}\fi}
+\tikzset{pl/.style={align=center,font=\small},pa/.style={->,>=stealth,very thick,slate},pb/.style={rounded corners=3pt,fill=navy!6,inner sep=6pt,align=center}}
+\begin{frame}{SQP iterations in 128 Full MPC runs}
+\begin{columns}[onlytextwidth,c]
+\begin{column}{.43\linewidth}
+\textcolor{navy}{\Huge\bfseries 99.2\%}\par
+of updates take\\at most three SQP steps.
+\par\bigskip
+\begin{tikzpicture}[x=5.5cm,y=1cm]
+\fill[slate!23] (0,0) rectangle (1,.43);
+\fill[brick] (0,0) rectangle (.257,.43);
+\node[white,font=\bfseries\footnotesize] at (.128,.215){25.7\%};
+\node[font=\footnotesize] at (.63,.215){Other solves};
+\end{tikzpicture}
+\par\smallskip
+\textcolor{brick}{\textbf{8 failures $\times$ 400 steps}}
+\end{column}
+\begin{column}{.55\linewidth}
+\grpoclip{pair}{52}
+\end{column}
+\end{columns}
+\par\bigskip\centering
+Eight failed plans consumed \textcolor{brick}{\textbf{25.7\%}} of all SQP iterations.
+\end{frame}
+
+\begin{frame}
+\begin{columns}[onlytextwidth,t]
+\begin{column}{.48\linewidth}
+\centering\textcolor{navy!86!cyan}{\large\textbf{Initial control plan}}\par\smallskip
+{\small Same robot state and obstacles. Only the\\initial lateral acceleration changes.\par}
+\par\bigskip
+\begin{tikzpicture}[x=1cm,y=1.5cm,font=\small]
+\node[anchor=west] at (0,2.4){Initial $a_y$};
+\node[anchor=east] at (6.2,2.4){SQP iterations};
+\foreach \y/\value/\w/\n/\col in {1.65/1.7/3.65/38/brick,.76/1.0/.576/6/sea}{
+\node[anchor=west] at (0,\y){$\value$ m/s$^2$};
+\fill[\col] (1.95,\y-.22) rectangle (1.95+\w,\y+.22);
+\node[anchor=west,text=\col,font=\bfseries\small] at (1.96+\w,\y){\n};}
+\end{tikzpicture}
+\par\smallskip
+\end{column}
+\begin{column}{.47\linewidth}
+\centering\textcolor{navy!86!cyan}{\large\textbf{Overshooting the minimum}}\par\smallskip
+{\small A full step can cross the minimum. A\\shorter step can land closer to it.\par}
+\par\bigskip\centering
+\begin{tikzpicture}[x=1cm,y=1.21cm,font=\footnotesize,>=stealth]
+\draw[->,slate] (0,0)--(6,0) node[below left]{Step length};
+\draw[->,slate] (0,0)--(0,2.85) node[above]{Cost};
+\draw[thick,slate,domain=0.36:5.68,samples=60] plot (\x,{.32+.34*(\x-3.06)^2});
+\draw[->,very thick,brick] (.57,2.44) to[bend left=22] (5.55,2.44);
+\draw[->,very thick,sea] (.57,2.4)--(3.06,.36);
+\fill[slate] (.57,2.43) circle(2.2pt);
+\fill[brick] (5.55,2.43) circle(2.5pt);
+\fill[sea] (3.06,.32) circle(2.5pt);
+\node[above,brick] at (3.06,2.20){Full step};
+\node[right,sea] at (2.12,1.43){Half step};
+\node[below] at (3.06,0){Minimum};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{GRPO-Guided SQP}
+\begin{columns}[onlytextwidth,c]
+\begin{column}{.47\linewidth}
+\raggedright
+\textcolor{navy}{\textbf{SQP step length}}\par\smallskip
+\large $z_{k+1}=z_k+\textcolor{navy}{\alpha}\,\Delta z_k$\par\smallskip
+\begin{tikzpicture}[pl]
+\draw[pa] (0,0)--(5.2,0);
+\draw[pa,navy,line width=2pt](0,0)--(2.6,0);
+\fill[slate](0,0) circle (2pt);
+\node[below] at (0,-.05){$z_k$};
+\node[below,navy] at (2.6,-.05){$\alpha=1/2$};
+\node[below] at (5.2,-.05){$\alpha=1$};
+\end{tikzpicture}
+\par\medskip\normalsize
+\textcolor{navy}{\textbf{Control plan}}\par\smallskip
+\renewcommand{\arraystretch}{1.32}
+\small\begin{tabular}{@{}ll@{}}
+Continue & $U'=U_3$\\
+Local & $U'=\operatorname{clip}(U_3+\Delta U_\theta)$\\
+Reset & $U'=U_\theta$\\
+\end{tabular}\par\medskip
+\footnotesize $U_3$ is the acceleration plan after three steps. Clip keeps accelerations within bounds. Reset clears solver memory.
+\end{column}
+\begin{column}{.52\linewidth}
+\centering
+\begin{tikzpicture}[font=\footnotesize,align=center,>=stealth,
+box/.style={draw=slate!70,fill=slate!4,rounded corners=2pt,minimum height=.56cm,inner xsep=5pt},
+mode/.style={box,draw=navy,fill=navy!6,text=navy,minimum width=1.88cm},
+arr/.style={->,thick,slate}]
+\node[box] (a) at (-.93,0){Run up to 3 SQP iterations};
+\node[draw=slate,diamond,aspect=3,inner sep=1pt] (b) at (-.93,-1.05){Solved?};
+\node[box,draw=sea,text=sea,fill=sea!6] (done) at (2.26,-1.05){Apply first\\control};
+\draw[arr](a)--(b);
+\draw[arr,sea](b)--node[above]{Yes}(done);
+\node[font=\bfseries\footnotesize,text=navy] (m) at (0,-2.14){Select a mode};
+\draw[arr](b.south)--node[left]{No}(-.93,-1.83)-|(m.north);
+\foreach \x/\nm in {-2.25/Continue,0/Local,2.25/Reset}{
+\node[mode] (\nm) at (\x,-3.13){\nm};
+\draw[arr] (m.south)--(0,-2.56)-|(\nm.north);
+\draw[slate,thick](\nm.south)--(\x,-3.75)--(0,-3.75);}
+\node[box,draw=navy,fill=navy!6,text=navy] (al) at (0,-4.33){Select $\alpha\in\{1,\;0.75,\;0.5,\;0.25\}$};
+\draw[arr](0,-3.75)--(al);
+\node[box] (c) at (0,-5.27){Resume SQP};
+\draw[arr](al)--(c);
+\node[sea] (ok) at (-2.01,-6.14){Apply first control};
+\node[brick] (fail) at (1.98,-6.14){Report failure};
+\draw[arr,sea](c.west)-|node[pos=.50,left]{Solved}(ok);
+\draw[arr,brick](c.east)-|node[pos=.50,right]{Failed}(fail);
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Three control modes in oncoming traffic}
+\centering
+\grpoclip{trio}{83}
+\end{frame}
+
+\begin{frame}{GRPO training with full trips}
+\centering
+\begin{tikzpicture}[font=\small,align=center]
+\node[pb,text width=3.3cm] (a) at (0,0) {\textbf{One scene}\\Same initial state};
+\node[pb,text width=3.75cm] (b) at (4.72,0) {\textbf{Up to 8 trips}\\Up to 100 steps each};
+\node[pb,text width=3.8cm] (c) at (9.65,0) {\textbf{Policy update}\\Compare trip rewards};
+\draw[pa](a)--(b);\draw[pa](b)--(c);
+\end{tikzpicture}
+\par\bigskip
+\begin{columns}[onlytextwidth,c]
+\begin{column}{.51\linewidth}
+\raggedright
+\small
+\textcolor{navy}{\textbf{Trip reward (simplified)}}\par\smallskip
+$R_i\approx B_{\rm outcome}-\lambda_d \min(d_i,d_{\max})-\lambda_N\sum_t N_t$\par\medskip
+\textcolor{navy}{\textbf{Advantage within the group}}\par\smallskip
+$\displaystyle A_i=\frac{R_i-\bar R}{\max(1,\sigma_R)}$\par\medskip
+\textcolor{navy}{\textbf{Clipped policy loss}}\par\smallskip
+$\displaystyle \mathcal L=-\mathbb E_{i,t}\!\left[\min(\rho_{it} A_i,\,
+\bar\rho_{it} A_i)\right]$
+\end{column}
+\begin{column}{.47\linewidth}
+\centering\small\textbf{Mean reward per trip}\par\smallskip
+\begin{tikzpicture}[x=0.00087cm,y=0.026cm,font=\scriptsize]
+\foreach \y in {0,40,80}{\draw[slate!23](0,\y)--(6000,\y);\node[left] at (0,\y){\y};}
+\foreach \x/\lab in {0/0,2000/2000,4000/4000,6000/6000}{\node[below] at (\x,0){\lab};}
+\input{figures/grpo-curve}
+\end{tikzpicture}\par
+\footnotesize Training scenes (50-batch average)
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Controller performance on 500 validation scenes}
+\centering
+\large\textcolor{navy}{\textbf{Full MPC  412/500}}\qquad
+\textcolor{sea}{\textbf{GRPO-Guided SQP  493/500}}
+\par\bigskip
+\small\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.35}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Controller & Failures & Hits & Misses & SQP/update & Mean (ms) & Avg. p95 (ms)\\
+\midrule
+Full MPC & 85 & 0 & 3 & 1.761 & 1.69 & 19.12\\
+GRPO-Guided SQP & \textbf{3} & \textcolor{brick}{\textbf{4}} & 0 & \textbf{0.527} & \textbf{0.52} & \textbf{1.47}\\
+\bottomrule
+\end{tabular*}
+\par\bigskip
+\small GRPO-Guided SQP used 70\% fewer SQP iterations per update.
+\end{frame}

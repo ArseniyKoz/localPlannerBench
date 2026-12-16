@@ -3,7 +3,7 @@
 import unittest
 from types import SimpleNamespace
 import numpy as np
-from inputs.adaptive_ppo import BASIS, finish, ACTOR, choose, shifted, prepare, solve
+from inputs.grpo_guided_sqp import BASIS, finish, ACTOR, choose, shifted, prepare, solve
 
 
 class Fake:

@@ -700,7 +700,7 @@ def run_study(args, build):
     }
     policies = {spec: fn for spec, fn in candidates.items() if hasattr(fn, "acados_policy")}
     if policies and list(selected) != ["acados"]:
-        raise ValueError("Adaptive PPO requires --baseline acados")
+        raise ValueError("GRPO-Guided SQP requires --baseline acados")
     experiments = {name: Experiment(path) for name, path in paths.items()}
     replay_dir = root / suite["replay_directory"]
     states = {
@@ -832,12 +832,12 @@ def run_study(args, build):
     builds = AcadosBuilds(build, settings)
     manifest["acados_builds"] = builds.builds
     if policies:
-        folder = build / "adaptive_ppo"
+        folder = build / "grpo_guided_sqp"
         folder.mkdir()
-        policy_builds = AcadosBuilds(folder, dict(settings, adaptive_ppo=True))
+        policy_builds = AcadosBuilds(folder, dict(settings, grpo_guided_sqp=True))
         manifest["policy_builds"] = policy_builds.builds
         manifest["solver_candidates"] = {
-            spec: dict(method="adaptive_ppo", weights_sha256=file_hash(fn.weights), max_iter=40)
+            spec: dict(method="grpo_guided_sqp", weights_sha256=file_hash(fn.weights), max_iter=40)
             for spec, fn in policies.items()
         }
     try:
