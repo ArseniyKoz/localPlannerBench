@@ -1,0 +1,65 @@
+% One illustrative observation, evaluated with the saved MLP and gate weights.
+% Robot at (0,0), velocity (0.6,0), goal (5,0), robot/disc radii 0.24/0.22 m.
+% Linear forecasts (x,y,vx,vy) over 20 intervals of 0.1 s:
+% A (1.7,.45,-.1,0), B (2.3,-.6,0,.1), C (2.8,.7,0,-.15),
+% D (3.1,-.8,0,0), E (4.5,1.3,-.2,0).
+\begin{frame}{Method 1. Selecting obstacle forecasts}
+  \definecolor{kept}{HTML}{007B68}
+  \definecolor{omitted}{HTML}{87949C}
+  \centering
+  \begin{tikzpicture}[x=1bp,y=-1bp,inner sep=0pt,
+      every node/.style={text=titlegray,font=\fontsize{9.5}{11}\selectfont},
+      heading/.style={anchor=base west,font=\fontsize{10.5}{12}\selectfont\bfseries},
+      line/.style={anchor=base west}]
+    \node[line] at (0,8) {Rank five discs by minimum gap over 2 s if the robot keeps its current velocity.};
+    \node[heading] at (0,27) {Minimum gap (m)};
+    \foreach \x/\gap in {246/0.08,280/0.71,314/1.19,348/1.60,382/2.72}{
+      \node[anchor=base] at (\x,27) {\gap};
+    }
+    \foreach \y in {34,76,118}{
+      \draw[titlegray!28,line width=.45bp] (0,\y) -- (396,\y);
+    }
+
+    \node[heading] at (0,47) {Imitation MLP};
+    \node[line] at (0,59) {Full MPC labels discs within 0.60 m of its path.};
+    \node[line] at (0,70) {The MLP keeps discs scoring at least 0.0227.};
+
+    \node[heading] at (0,89) {Clearance gate};
+    \node[line] at (0,101) {Keep all if the fourth gap is at most 0.50 m.};
+    \node[line] at (0,112) {Otherwise, keep the first three in the ranking.};
+
+    \node[heading] at (0,131) {Learned gate};
+    \node[line] at (0,143) {Logistic regression scores the risk of using};
+    \node[line] at (0,154) {three discs. Here 0.36 exceeds the 0.05 cutoff.};
+
+    \foreach \y/\nkeep in {56/4,98/3,140/5}{
+      \foreach \disc [count=\i] in {A,B,C,D,E}{
+        \pgfmathsetmacro{\x}{212+34*\i}
+        \ifnum\i>\nkeep\relax
+          \draw[omitted,line width=.8bp] (\x,\y) circle[radius=9bp];
+          \node[text=omitted] at (\x,\y) {\disc};
+        \else
+          \fill[kept] (\x,\y) circle[radius=9bp];
+          \node[text=white] at (\x,\y) {\disc};
+        \fi
+      }
+    }
+    \fill[kept] (237,172) circle[radius=3.5bp];
+    \node[line] at (245,175) {Sent to MPC};
+    \draw[omitted,line width=.8bp] (327,172) circle[radius=3.5bp];
+    \node[line] at (335,175) {Omitted};
+  \end{tikzpicture}
+  \note{The gaps above the discs are surface clearances along a constant-velocity
+  path. For training the MLP we instead measure clearance along a successful
+  full MPC plan at 21 knots. A gap below 0.60 m gives a positive label.
+  At run time a shared 20--32--16--1 network uses geometry, motion and goal
+  features. We keep scores at or above 0.0227, chosen for 99 percent recall
+  on development scenes. Here D scores 0.1404 and E scores 0.0015.
+  Both gates choose between all forecasts and the first three by predicted
+  gap. D is the first disc we would omit. Its gap is 1.60 m, so the clearance
+  gate uses three. We train the learned gate on paired replay with a safe
+  full plan. A reduced solve is flagged if it fails, loses certified clearance,
+  changes the first acceleration by more than 0.25 metres per second squared,
+  or reduces minimum clearance by more than 0.10 m. Its score here selects all
+  five. Each method calls MPC once per update.}
+\end{frame}

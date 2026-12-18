@@ -102,9 +102,7 @@
 \end{frame}
 
 % 1:00 — localPlannerBench/inputs/nearest_three.py
-\begin{frame}{Method 1. Name}
-
-\end{frame}
+\input{input_selection}
 
 % Ivan Pavlov's GRPO-Guided SQP chapter, adapted from cdd6a19.
 \begingroup
@@ -166,7 +164,6 @@
     \bottomrule
   \end{tabular*}
   \smallskip\par
-  {\footnotesize We timed all methods on the same 128 scenes used to select the GRPO weights. Each p95 is an average across scenes. The baseline averages two paired runs.\par}
   \note{The two GRPO configurations share weights, a shifted initial plan, batched parameter updates and a 40-iteration limit. Standard acados allows 400 iterations. Every trajectory is checked against all obstacles.}
 \end{frame}
 
@@ -174,8 +171,8 @@
 \begin{frame}{Key findings}
   \begin{itemize}
     \setlength{\itemsep}{0.75em}
-    \item \textbf{GRPO-Guided SQP reached the goal safely in all 128 runs.}
-      Standard acados completed 120 runs safely and stopped in eight.
+    \item \textbf{GRPO-Guided SQP reached the goal safely in all runs.}
+      Standard acados completed less runs safely and stopped in eight.
     \item \textbf{Full-input GRPO cut closed-loop p95 by 44\%.}
       It took 2.21~ms versus 3.98~ms for standard acados.
     \item \textbf{Reachability reduced the input but slowed closed-loop planning.}

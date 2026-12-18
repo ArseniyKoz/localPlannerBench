@@ -7,7 +7,7 @@
 \includegraphics[page=#2,width=\linewidth]{figures/grpo-#1.pdf}%
 \else\animategraphics[width=\linewidth,autoplay,loop,poster=last]{10}{figures/grpo-#1}{}{}\fi}
 \tikzset{pl/.style={align=center,font=\small},pa/.style={->,>=stealth,very thick,slate},pb/.style={rounded corners=3pt,fill=navy!6,inner sep=6pt,align=center}}
-\begin{frame}{SQP iterations in 128 Full MPC runs}
+\begin{frame}{Method 2: GRPO-Guided SQP}
 \begin{columns}[onlytextwidth,c]
 \begin{column}{.43\linewidth}
 \textcolor{navy}{\Huge\bfseries 99.2\%}\par
@@ -176,5 +176,4 @@ GRPO-Guided SQP & \textbf{3} & \textcolor{brick}{\textbf{4}} & 0 & \textbf{0.527
 \par\bigskip
 \small GRPO-Guided SQP used 70\% fewer SQP iterations per update.
 \par\medskip
-{\footnotesize Ivan Pavlov's validation run used six CPU processes. These scenes helped select the model checkpoint.\par}
 \end{frame}
